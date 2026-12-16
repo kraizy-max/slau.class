@@ -1,0 +1,401 @@
+// Shapes shared by the Hono API and the React app.
+
+import type { SemesterStatus, WeekDay } from './schedule';
+import type { AssessmentType, AttendanceSource, AttendanceStatus } from './academics';
+import type { Clearance, PaymentMethod, PaymentStatus } from './tuition';
+
+export type Role = 'student' | 'lecturer' | 'admin';
+export type AccountStatus = 'invited' | 'active' | 'disabled';
+
+export interface SessionUser {
+  id: string;
+  role: Role;
+  status: AccountStatus;
+  displayName: string;
+  email: string | null;
+  regNumber: string | null;
+  programmeCode: string | null;
+  yearOfStudy: string | null;
+  photoUrl: string | null;
+  hasPassword: boolean;
+  googleLinked: boolean;
+  /** Still on the default password: must choose a new one before using the portal. */
+  mustChangePassword: boolean;
+}
+
+export interface PortalSettings {
+  brandName: string;
+  /** Name of the active semester (set under Semesters, not here). */
+  activeSemester: string;
+  activeSemesterId: string | null;
+  courseworkClearancePercent: number;
+  examClearancePercent: number;
+  zoomMinAttendancePercent: number;
+  maxUploadMb: number;
+  /** UGX charged per semester when a student has no fee of their own; 0 = not set. */
+  defaultTuitionFee: number;
+}
+
+export interface PublicConfig {
+  brandName: string;
+  activeSemester: string;
+  googleSignInEnabled: boolean;
+}
+
+export interface AdminUserRow extends SessionUser {
+  createdAt: string;
+  /** Lecturers: codes of the units they teach in the active semester. */
+  units: string[];
+}
+
+export interface ApiErrorBody {
+  error: string;
+  code?: string;
+}
+
+export interface Semester {
+  id: string;
+  name: string;
+  startDate: string | null;
+  endDate: string | null;
+  isActive: boolean;
+  status: SemesterStatus;
+  unitCount: number;
+}
+
+export interface CourseUnit {
+  id: string;
+  code: string;
+  title: string;
+  programmeCode: string;
+  programmeName: string;
+  semesterId: string;
+  semesterName: string;
+  semesterStatus: SemesterStatus;
+  credits: number;
+  scheduleDay: WeekDay;
+  startTime: string;
+  endTime: string;
+  room: string;
+  /** Students only receive this for units they are enrolled in. */
+  zoomUrl: string | null;
+  lecturerId: string;
+  lecturerName: string;
+  enrolledCount: number;
+  /** Students: whether they are registered for this unit. */
+  enrolled: boolean;
+  /** Administrators only: may edit, delete or reassign this unit. */
+  canEdit: boolean;
+  /** Administrators, and the unit's own lecturer: may set its Zoom link. */
+  canEditZoomLink: boolean;
+}
+
+export interface CourseUnitInput {
+  code: string;
+  title: string;
+  programmeCode: string;
+  semesterId: string;
+  credits: number;
+  scheduleDay: WeekDay;
+  startTime: string;
+  endTime: string;
+  room: string;
+  zoomUrl: string;
+  lecturerId?: string;
+}
+
+export interface CourseUnitFormOptions {
+  semesters: Semester[];
+  programmes: Array<{ code: string; name: string; faculty: string }>;
+  /** Lecturers who can be put in charge of a unit. */
+  lecturers: Array<{ id: string; displayName: string; email: string | null }>;
+}
+
+export interface EnrolledStudent {
+  id: string;
+  displayName: string;
+  regNumber: string | null;
+  email: string | null;
+  enrolledAt: string;
+}
+
+export interface PaymentRecord {
+  id: string;
+  studentId: string;
+  studentName: string;
+  regNumber: string | null;
+  semesterId: string;
+  semesterName: string;
+  amount: number;
+  method: PaymentMethod;
+  reference: string;
+  paidOn: string;
+  status: PaymentStatus;
+  rejectionReason: string | null;
+  submittedAt: string;
+  /** True when an administrator recorded it rather than the student. */
+  recordedByAdmin: boolean;
+  reviewedByName: string | null;
+  reviewedAt: string | null;
+}
+
+export interface StudentTuition {
+  semesterId: string;
+  semesterName: string;
+  clearance: Clearance;
+  /** True when the fee is the university default rather than one set for this student. */
+  usesDefaultFee: boolean;
+  note: string | null;
+  payments: PaymentRecord[];
+}
+
+export interface AdminTuitionRow {
+  studentId: string;
+  studentName: string;
+  regNumber: string | null;
+  programmeCode: string | null;
+  ownFee: number | null;
+  usesDefaultFee: boolean;
+  note: string | null;
+  clearance: Clearance;
+}
+
+// ------------------------------------------------------------------ attendance
+
+export interface ClassSessionSummary {
+  id: string;
+  sessionDate: string;
+  weekNumber: number;
+  source: AttendanceSource;
+  zoomImportedAt: string | null;
+  presentCount: number;
+  totalCount: number;
+  savedByName: string | null;
+  savedAt: string;
+}
+
+export interface RegisterRow {
+  studentId: string;
+  displayName: string;
+  regNumber: string | null;
+  email: string | null;
+  status: AttendanceStatus | null;
+  source: AttendanceSource | null;
+  zoomMinutes: number | null;
+  zoomName: string | null;
+  note: string | null;
+}
+
+export interface Register {
+  unit: { id: string; code: string; title: string; scheduleDay: string; startTime: string; endTime: string };
+  sessionDate: string;
+  weekNumber: number;
+  session: ClassSessionSummary | null;
+  /** Minutes in the Zoom meeting needed to count as present (setting × session length). */
+  zoomMinimumMinutes: number;
+  rows: RegisterRow[];
+}
+
+export interface AttendanceEntryInput {
+  studentId: string;
+  status: AttendanceStatus;
+  source: AttendanceSource;
+  zoomMinutes?: number | null;
+  zoomName?: string | null;
+  note?: string;
+}
+
+export interface AttendanceRecordView {
+  sessionId: string;
+  courseUnitId: string;
+  unitCode: string;
+  unitTitle: string;
+  studentId: string;
+  studentName: string;
+  regNumber: string | null;
+  sessionDate: string;
+  weekNumber: number;
+  status: AttendanceStatus;
+  source: AttendanceSource;
+  zoomMinutes: number | null;
+  savedByName: string | null;
+  savedAt: string;
+}
+
+export interface MissedClassSummary {
+  id: string;
+  unitCode: string;
+  sessionDate: string;
+  subject: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface MissingSession {
+  courseUnitId: string;
+  unitCode: string;
+  unitTitle: string;
+  lecturerName: string;
+  date: string;
+}
+
+// ------------------------------------------------------------------ assessments and grades
+
+export interface AssessmentInput {
+  title: string;
+  type: AssessmentType;
+  maxScore: number;
+  weightPercent: number;
+  dueDate: string;
+  instructions: string;
+  allowDownload: boolean;
+  allowCopyPaste: boolean;
+  published: boolean;
+}
+
+export interface AssessmentView extends AssessmentInput {
+  id: string;
+  courseUnitId: string;
+  unitCode: string;
+  unitTitle: string;
+  /** Tuition share needed to open it: the university-wide threshold for its type. */
+  requiredPercent: number;
+  submissionCount: number;
+  gradedCount: number;
+}
+
+export interface StudentAssessment {
+  id: string;
+  courseUnitId: string;
+  unitCode: string;
+  unitTitle: string;
+  title: string;
+  type: AssessmentType;
+  maxScore: number;
+  weightPercent: number;
+  dueDate: string;
+  allowDownload: boolean;
+  allowCopyPaste: boolean;
+  requiredPercent: number;
+  yourPercent: number;
+  cleared: boolean;
+  /** Still accepting answers (on or before the due date). */
+  open: boolean;
+  submittedAt: string | null;
+  score: number | null;
+  remarks: string | null;
+}
+
+export interface AssessmentPaper {
+  assessment: StudentAssessment;
+  instructions: string;
+  answerText: string | null;
+}
+
+export interface GradebookRow {
+  studentId: string;
+  displayName: string;
+  regNumber: string | null;
+  submittedAt: string | null;
+  answerText: string | null;
+  score: number | null;
+  remarks: string | null;
+}
+
+export interface StudentUnitResult {
+  courseUnitId: string;
+  unitCode: string;
+  unitTitle: string;
+  credits: number;
+  semesterName: string;
+  items: Array<{ id: string; title: string; type: AssessmentType; maxScore: number; weightPercent: number; score: number; percent: number }>;
+  /** Weighted mark out of 100 over the assessments graded so far; null when none. */
+  percent: number | null;
+  letter: string | null;
+}
+
+// ------------------------------------------------------------------ notifications and live updates
+
+export type NotificationType = 'payment' | 'material' | 'assessment' | 'grade' | 'absence' | 'message' | 'event';
+
+export interface NotificationView {
+  id: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  /** The screen to open when the notification is clicked, e.g. "payments". */
+  linkTab: string | null;
+  createdAt: string;
+  read: boolean;
+}
+
+export interface MessageView {
+  id: string;
+  senderId: string;
+  recipientId: string;
+  body: string;
+  createdAt: string;
+  readAt: string | null;
+}
+
+export type LiveEvent =
+  | { kind: 'notification'; notification: NotificationView }
+  | { kind: 'message'; message: MessageView; senderName: string };
+
+// ------------------------------------------------------------------ messages
+
+export interface Contact {
+  id: string;
+  displayName: string;
+  role: Role;
+  /** e.g. "BAIT/2025/001", "Lecturer · BAIT1101", "Administrator". */
+  detail: string;
+}
+
+export interface Conversation {
+  contact: Contact;
+  lastMessage: MessageView | null;
+  unread: number;
+}
+
+// ------------------------------------------------------------------ documents
+
+export type MaterialCategory = 'lecture_notes' | 'slides' | 'syllabus' | 'lab_guide' | 'reading';
+
+export interface MaterialView {
+  id: string;
+  courseUnitId: string;
+  unitCode: string;
+  unitTitle: string;
+  title: string;
+  category: MaterialCategory;
+  description: string | null;
+  linkUrl: string | null;
+  hasFile: boolean;
+  fileName: string | null;
+  fileSize: number | null;
+  mimeType: string | null;
+  published: boolean;
+  uploadedByName: string | null;
+  createdAt: string;
+  canEdit: boolean;
+}
+
+// ------------------------------------------------------------------ calendar
+
+export type EventCategory = 'academic' | 'registration' | 'examination' | 'holiday' | 'seminar' | 'campus_life' | 'deadline';
+
+export interface CalendarItem {
+  id: string;
+  kind: 'event' | 'class' | 'assessment' | 'semester';
+  title: string;
+  category: EventCategory | null;
+  startDate: string;
+  endDate: string | null;
+  /** Classes only: "09:00–12:00". */
+  time: string | null;
+  location: string | null;
+  description: string | null;
+  unitCode: string | null;
+  canEdit: boolean;
+}

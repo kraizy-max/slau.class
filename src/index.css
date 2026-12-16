@@ -1,0 +1,54 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/public-sans";
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Fonts are bundled with the app (no third-party font service). */
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+    --font-sans: 'Public Sans Variable', system-ui, sans-serif;
+    --font-inter: 'Inter Variable', system-ui, -apple-system, sans-serif;
+    --slau-crimson: #9e0b1e;
+    --slau-crimson-hover: #7f0918;
+    --slau-umber: #68362f;
+    --slau-gold: #eab308;
+    --slau-blue: #2d3a8c;
+  }
+
+  body {
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+@layer utilities {
+  .font-inter {
+    font-family: var(--font-inter);
+  }
+}
+
+.bg-slau-gradient {
+  background: linear-gradient(90deg, #68362f 0%, #8e1824 52%, #a8081c 100%);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keeps content clear of phone notches and home bars in the installed app. */
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

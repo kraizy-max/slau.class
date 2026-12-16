@@ -1,0 +1,364 @@
+import { AlertCircle, CheckCircle2, Clock, Download, FileText, Lock, Mail, ShieldAlert } from 'lucide-react';
+import { useMemo, useState, type ClipboardEvent, type FormEvent } from 'react';
+import { ASSESSMENT_TYPE_LABEL, ATTENDANCE_LABEL, SOURCE_LABEL } from '../../../shared/academics';
+import { findProgramme } from '../../../shared/programmes';
+import type { AssessmentPaper, AttendanceRecordView, MissedClassSummary, StudentAssessment, StudentUnitResult } from '../../../shared/types';
+import { useSignedIn } from '../../context/SessionContext';
+import { useToast } from '../../context/ToastContext';
+import { api, errorMessage } from '../../lib/api';
+import { downloadAnswerSheetPdf, downloadResultsPdf } from '../../lib/pdf';
+import { useApiData } from '../../lib/useApiData';
+import { AttendanceHeatMap, overallRate, WeeklyAttendanceChart } from '../charts/AttendanceCharts';
+import { Dialog, FormError, inputClass, primaryButton, secondaryButton } from '../ui';
+
+const STATUS_COLOUR = {
+  present: 'text-emerald-700 dark:text-emerald-400',
+  late: 'text-amber-700 dark:text-amber-400',
+  excused: 'text-sky-700 dark:text-sky-400',
+  absent: 'text-red-600 dark:text-red-400',
+} as const;
+
+const panel = 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5';
+
+/** Attendance tiles, weekly chart, heat map, history and missed-class summaries. */
+export function StudentAttendance() {
+  const { data, error } = useApiData<{ records: AttendanceRecordView[]; missed: MissedClassSummary[] }>('/attendance/me');
+  const [showAll, setShowAll] = useState(false);
+  const [openSummary, setOpenSummary] = useState<MissedClassSummary | null>(null);
+  const records = data?.records ?? [];
+  const rate = overallRate(records);
+  const absences = records.filter((r) => r.status === 'absent').length;
+
+  if (error) return <p className="text-sm text-red-700 dark:text-red-300">{error}</p>;
+
+  return (
+    <section className="space-y-4">
+      <div className="grid grid-cols-3 gap-4">
+        {[
+          { label: 'Attendance', value: rate === null ? '—' : `${rate}%`, tone: rate !== null && rate < 50 ? 'text-rose-600' : 'text-slate-900 dark:text-white' },
+          { label: 'Classes recorded', value: String(records.length), tone: 'text-slate-900 dark:text-white' },
+          { label: 'Absences', value: String(absences), tone: absences ? 'text-rose-600' : 'text-slate-900 dark:text-white' },
+        ].map((t) => (
+          <div key={t.label} className={panel}>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{t.label}</div>
+            <div className={`text-2xl font-bold font-inter tabular-nums mt-1 ${t.tone}`}>{t.value}</div>
+          </div>
+        ))}
+      </div>
+      {rate !== null && rate < 50 && (
+        <p className="flex items-start gap-2 text-xs text-rose-800 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-xl px-4 py-3">
+          <AlertCircle className="w-4 h-4 shrink-0" /> Your attendance is below the 50% minimum. Attend upcoming lectures and catch up on missed classes.
+        </p>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className={panel}>
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">Weekly attendance</h3>
+          <WeeklyAttendanceChart records={records} />
+        </div>
+        <div className={panel}>
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">Attendance heat map</h3>
+          <AttendanceHeatMap records={records} />
+        </div>
+      </div>
+
+      {(data?.missed.length ?? 0) > 0 && (
+        <div className={panel}>
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-2">Missed-class summaries</h3>
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+            {data!.missed.slice(0, 5).map((m) => (
+              <li key={m.id} className="py-2.5 flex items-center justify-between gap-3">
+                <span className="text-xs">
+                  <span className="font-inter font-semibold">{m.unitCode}</span> · {m.sessionDate}
+                </span>
+                <button type="button" onClick={() => setOpenSummary(m)} className="inline-flex items-center gap-1 text-xs font-semibold text-[#9E0B1E] dark:text-rose-400 hover:underline">
+                  <Mail className="w-3.5 h-3.5" /> Read
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {records.length > 0 && (
+        <div className={panel}>
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-2">Attendance history</h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-left text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                  <th className="py-2 pr-3 font-medium">Date</th>
+                  <th className="py-2 pr-3 font-medium">Unit</th>
+                  <th className="py-2 pr-3 font-medium">Week</th>
+                  <th className="py-2 pr-3 font-medium">Status</th>
+                  <th className="py-2 pr-3 font-medium">Recorded from</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {(showAll ? records : records.slice(0, 10)).map((r) => (
+                  <tr key={`${r.sessionId}`}>
+                    <td className="py-2 pr-3 font-inter">{r.sessionDate}</td>
+                    <td className="py-2 pr-3"><span className="font-inter">{r.unitCode}</span> · {r.unitTitle}</td>
+                    <td className="py-2 pr-3 font-inter">{r.weekNumber}</td>
+                    <td className={`py-2 pr-3 font-semibold ${STATUS_COLOUR[r.status]}`}>{ATTENDANCE_LABEL[r.status]}</td>
+                    <td className="py-2 pr-3">
+                      {SOURCE_LABEL[r.source]}
+                      {r.zoomMinutes !== null && <span className="text-slate-500"> · {r.zoomMinutes} min in Zoom</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {records.length > 10 && (
+            <button type="button" onClick={() => setShowAll((s) => !s)} className="mt-2 text-xs font-semibold text-[#9E0B1E] dark:text-rose-400 hover:underline">
+              {showAll ? 'Show fewer' : `Show all ${records.length}`}
+            </button>
+          )}
+        </div>
+      )}
+
+      {openSummary && (
+        <Dialog title={openSummary.subject} onClose={() => setOpenSummary(null)}>
+          <pre className="whitespace-pre-wrap font-sans text-sm text-slate-700 dark:text-slate-300">{openSummary.body}</pre>
+        </Dialog>
+      )}
+    </section>
+  );
+}
+
+/** Coursework, quizzes, projects and exams for the student's registered units. */
+export function StudentAssessments() {
+  const { data, error, loading, reload } = useApiData<{ assessments: StudentAssessment[] }>('/assessments/me');
+  const [open, setOpen] = useState<StudentAssessment | null>(null);
+  const list = data?.assessments ?? [];
+
+  return (
+    <section className="space-y-4">
+      <div className={panel}>
+        <h2 className="text-base font-semibold text-slate-900 dark:text-white">Coursework &amp; examinations</h2>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          Each one opens once enough tuition is paid (verified payments): the percentage is set by the university administration.
+        </p>
+      </div>
+      {error && <p className="text-sm text-red-700 dark:text-red-300">{error}</p>}
+      {loading && !data && <p className="text-sm text-slate-500">Loading…</p>}
+      {data && list.length === 0 && (
+        <p className="text-sm text-slate-500 dark:text-slate-400 text-center py-8">No coursework or exams have been published for your modules yet.</p>
+      )}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {list.map((a) => (
+          <article key={a.id} className={`${panel} flex flex-col gap-3`}>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  {ASSESSMENT_TYPE_LABEL[a.type]} · <span className="font-inter">{a.unitCode}</span>
+                </div>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{a.title}</h3>
+                <div className="text-xs text-slate-500 dark:text-slate-400 font-inter">
+                  Due {a.dueDate} · out of {a.maxScore} · {a.weightPercent}% of the unit
+                </div>
+              </div>
+              {a.score !== null ? (
+                <span className="text-sm font-bold font-inter text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                  {a.score}/{a.maxScore}
+                </span>
+              ) : a.submittedAt ? (
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="w-3.5 h-3.5" /> Submitted</span>
+              ) : !a.open ? (
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500"><Clock className="w-3.5 h-3.5" /> Closed</span>
+              ) : null}
+            </div>
+            <div className={`flex items-start gap-2 text-xs rounded-xl px-3 py-2 ${a.cleared ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300' : 'bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300'}`}>
+              {a.cleared ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <ShieldAlert className="w-4 h-4 shrink-0" />}
+              <span>
+                {a.cleared ? 'Cleared' : 'Not yet cleared'}: needs <span className="font-inter">{a.requiredPercent}%</span> of tuition paid (you:{' '}
+                <span className="font-inter">{a.yourPercent}%</span>), set by the administration.
+              </span>
+            </div>
+            {a.remarks && <p className="text-xs text-slate-600 dark:text-slate-300">Lecturer’s remarks: {a.remarks}</p>}
+            <div className="mt-auto">
+              <button type="button" disabled={!a.cleared} onClick={() => setOpen(a)} className={a.cleared ? primaryButton : `${secondaryButton} opacity-60`}>
+                {a.cleared ? <FileText className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+                {!a.cleared ? 'Locked' : a.open && a.score === null ? (a.submittedAt ? 'View or edit answers' : 'Open and answer') : 'View'}
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+      {open && (
+        <AnswerSheet
+          assessment={open}
+          onClose={() => setOpen(null)}
+          onSubmitted={() => {
+            void reload();
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function AnswerSheet({ assessment, onClose, onSubmitted }: { assessment: StudentAssessment; onClose: () => void; onSubmitted: () => void }) {
+  const { user, settings } = useSignedIn();
+  const toast = useToast();
+  const paper = useApiData<AssessmentPaper>(`/assessments/${assessment.id}/paper`);
+  const [answer, setAnswer] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const text = answer ?? paper.data?.answerText ?? '';
+  const editable = assessment.open && assessment.score === null;
+
+  const blockClipboard = (e: ClipboardEvent) => {
+    if (!assessment.allowCopyPaste) {
+      e.preventDefault();
+      toast({ title: 'Copy and paste is turned off', message: 'Your lecturer has disabled copying and pasting for this assessment.', tone: 'info' });
+    }
+  };
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError('');
+    setSaving(true);
+    try {
+      await api.put(`/assessments/${assessment.id}/submission`, { answerText: text });
+      toast({ title: 'Answers submitted', message: `${assessment.unitCode}: ${assessment.title}`, tone: 'success' });
+      onSubmitted();
+      onClose();
+    } catch (err) {
+      setError(errorMessage(err));
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog title={`${assessment.unitCode}: ${assessment.title}`} onClose={onClose} wide>
+      {paper.error ? (
+        <p className="text-sm text-red-700 dark:text-red-300">{paper.error}</p>
+      ) : !paper.data ? (
+        <p className="text-sm text-slate-500">Loading…</p>
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Questions</h3>
+            <div
+              onCopy={blockClipboard}
+              onCut={blockClipboard}
+              className={`whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 max-h-64 overflow-y-auto ${assessment.allowCopyPaste ? '' : 'select-none'}`}
+            >
+              {paper.data.instructions || 'No written questions were attached. Follow your lecturer’s instructions.'}
+            </div>
+          </div>
+          <div>
+            <label htmlFor="answer" className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Your answers</label>
+            <textarea
+              id="answer"
+              rows={10}
+              value={text}
+              readOnly={!editable}
+              onChange={(e) => setAnswer(e.target.value)}
+              onPaste={blockClipboard}
+              onCopy={blockClipboard}
+              onCut={blockClipboard}
+              className={inputClass}
+            />
+            {!assessment.allowCopyPaste && <p className="text-[11px] text-slate-500 mt-1">Copy and paste is disabled by your lecturer.</p>}
+          </div>
+          <FormError message={error} />
+          <div className="flex flex-wrap justify-end gap-2">
+            {assessment.allowDownload && (
+              <button
+                type="button"
+                onClick={() =>
+                  void downloadAnswerSheetPdf({
+                    brand: settings.brandName,
+                    semester: settings.activeSemester,
+                    user,
+                    assessment,
+                    instructions: paper.data!.instructions,
+                    answerText: text,
+                  })
+                }
+                className={secondaryButton}
+              >
+                <Download className="w-4 h-4" /> Download answer sheet (PDF)
+              </button>
+            )}
+            {editable && (
+              <button type="submit" disabled={saving || !text.trim()} className={primaryButton}>
+                {saving ? 'Submitting…' : paper.data.answerText ? 'Update answers' : 'Submit answers'}
+              </button>
+            )}
+          </div>
+          {!editable && (
+            <p className="text-xs text-slate-500">{assessment.score !== null ? 'This has been marked.' : `Submissions closed after ${assessment.dueDate}.`}</p>
+          )}
+        </form>
+      )}
+    </Dialog>
+  );
+}
+
+/** Marks per unit, weighted result and letter grade, with the results PDF. */
+export function StudentGrades() {
+  const { user, settings } = useSignedIn();
+  const { data, error, loading } = useApiData<{ results: StudentUnitResult[] }>('/grades/me');
+  const attendance = useApiData<{ records: AttendanceRecordView[] }>('/attendance/me');
+  const results = useMemo(() => data?.results ?? [], [data]);
+  const programme = findProgramme(user.programmeCode);
+
+  return (
+    <section className="space-y-4">
+      <div className={`${panel} flex flex-wrap items-center justify-between gap-3`}>
+        <div>
+          <h2 className="text-base font-semibold text-slate-900 dark:text-white">Grades &amp; results</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Unit marks are weighted by each assessment’s share of the unit. Grades: A 80+, B+ 75, B 70, C+ 65, C 60, D+ 55, D 50, F below 50.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() =>
+            void downloadResultsPdf({
+              brand: settings.brandName,
+              semester: settings.activeSemester,
+              user,
+              programmeName: programme?.name ?? '—',
+              results,
+              attendanceRate: overallRate(attendance.data?.records ?? []),
+            })
+          }
+          className={primaryButton}
+        >
+          <Download className="w-4 h-4" /> Download results (PDF)
+        </button>
+      </div>
+      {error && <p className="text-sm text-red-700 dark:text-red-300">{error}</p>}
+      {loading && !data && <p className="text-sm text-slate-500">Loading…</p>}
+      {data && results.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400 text-center py-8">No marks have been published yet.</p>}
+      {results.map((unit) => (
+        <div key={unit.courseUnitId} className={panel}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              <span className="font-inter">{unit.unitCode}</span> · {unit.unitTitle}
+              <span className="ml-2 text-xs font-normal text-slate-500">{unit.semesterName}</span>
+            </h3>
+            <span className="text-lg font-bold font-inter text-slate-900 dark:text-white">
+              {unit.percent}% <span className="text-[#9E0B1E] dark:text-rose-400">{unit.letter}</span>
+            </span>
+          </div>
+          <table className="w-full text-xs">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {unit.items.map((i) => (
+                <tr key={i.id}>
+                  <td className="py-1.5 pr-3">{ASSESSMENT_TYPE_LABEL[i.type]}: {i.title}</td>
+                  <td className="py-1.5 pr-3 text-right font-inter">{i.score}/{i.maxScore}</td>
+                  <td className="py-1.5 pr-3 text-right font-inter">{i.percent}%</td>
+                  <td className="py-1.5 text-right font-inter text-slate-500">weight {i.weightPercent}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </section>
+  );
+}
