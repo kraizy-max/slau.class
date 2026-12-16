@@ -19,7 +19,7 @@
       "database_name": "slau_portal",
       // Replace with the id printed by `npx wrangler d1 create slau_portal`
       // before the first remote deploy. Local development ignores it.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "7f759d99-8904-486e-a71a-846a1bc2f8e4",
       "migrations_dir": "migrations"
     }
   ],
@@ -45,7 +45,6 @@
     "BOOTSTRAP_ADMIN_EMAILS": "",
     // Password given to accounts an administrator creates or resets. The owner
     // must replace it the first time they sign in.
-    "DEFAULT_PASSWORD": "slau@2026",
     // Sender for portal emails, on a domain set up in Cloudflare Email Service,
     // e.g. "portal@slau.ac.ug". Empty = emails are skipped (everything else works).
     "EMAIL_FROM": ""
