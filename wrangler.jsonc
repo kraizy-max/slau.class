@@ -1,0 +1,53 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "slau-portal",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+
+  // The React app is served as static assets. Requests to /api/* always go to
+  // the Hono Worker first; every other path falls back to index.html so the
+  // single-page app can handle it.
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "slau_portal",
+      // Replace with the id printed by `npx wrangler d1 create slau_portal`
+      // before the first remote deploy. Local development ignores it.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Uploaded course documents (issue 8). Create with: npx wrangler r2 bucket create slau-portal-files
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "slau-portal-files" }],
+
+  // One LiveHub per signed-in person holds their open WebSocket connections and
+  // pushes new notifications and messages to them instantly.
+  "durable_objects": {
+    "bindings": [{ "name": "LIVE", "class_name": "LiveHub" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveHub"] }],
+
+  // Cloudflare Email Service. Sending needs a domain on Cloudflare and EMAIL_FROM set below.
+  "send_email": [{ "name": "EMAIL" }],
+
+  "vars": {
+    // Google OAuth client id (public). The secret goes in GOOGLE_CLIENT_SECRET.
+    "GOOGLE_CLIENT_ID": "",
+    // Comma-separated emails that become administrators the first time they
+    // sign in with Google. Use it once to create the first admin, then clear it.
+    "BOOTSTRAP_ADMIN_EMAILS": "",
+    // Password given to accounts an administrator creates or resets. The owner
+    // must replace it the first time they sign in.
+    "DEFAULT_PASSWORD": "slau@2026",
+    // Sender for portal emails, on a domain set up in Cloudflare Email Service,
+    // e.g. "portal@slau.ac.ug". Empty = emails are skipped (everything else works).
+    "EMAIL_FROM": ""
+  }
+}

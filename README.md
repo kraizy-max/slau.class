@@ -1,0 +1,110 @@
+# St. Lawrence University Portal
+
+The production rebuild of the SLAU student, lecturer and administrator portal.
+It runs entirely on Cloudflare: one Worker serves the React app and the Hono API,
+data lives in D1, and the portal installs on phones and computers as a progressive web app.
+
+| Part | Technology |
+| --- | --- |
+| Front end | React 19, Vite, Tailwind CSS (`src/`) |
+| API | Hono on Cloudflare Workers (`worker/`) |
+| Database | Cloudflare D1, SQL migrations in `migrations/` |
+| Code shared by both | `shared/` (programme list, types) |
+| Sign-in | Own sessions (HttpOnly cookie, hashed in D1) plus "Continue with Google" via Google OAuth |
+| Installable app | `public/manifest.webmanifest`, `public/sw.js` |
+| Files | Cloudflare R2 (`FILES` binding), up to 20 MB each |
+| Live messages and notifications | Durable Objects (`LiveHub`, one per person) with WebSockets |
+| Email | Cloudflare Email Service (`EMAIL` binding), sender in `EMAIL_FROM` |
+
+## Run it locally
+
+Requires Node.js 22 or newer.
+
+```sh
+npm install
+npm run db:migrate:local                 # creates the local database in .wrangler/
+npm run create-admin -- --email you@slau.ac.ug --name "Your Name"
+npm run dev                              # http://localhost:5173
+```
+
+`create-admin` prints a one-time link. Open it to choose your password, and you are
+signed in as an administrator. From **People** you can add students, lecturers and
+other admins.
+
+People added by an admin start with the default password `slau@2026` (set in
+`wrangler.jsonc` as `DEFAULT_PASSWORD`). The first time they sign in, the portal makes
+them choose their own password, and the API refuses everything else until they do.
+**Reset password** on a person's row puts them back on the default password and signs
+them out everywhere.
+
+Local development uses a local database only. Nothing you do locally touches the live site.
+
+### Google sign-in (optional locally)
+
+1. In Google Cloud Console, open **APIs & Services → Credentials → Create credentials → OAuth client ID**,
+   type **Web application**.
+2. Add authorised redirect URIs:
+   `http://localhost:5173/api/auth/google/callback` and
+   `https://<your-domain>/api/auth/google/callback`.
+3. Put the client ID in `wrangler.jsonc` under `vars.GOOGLE_CLIENT_ID`.
+4. Copy `.dev.vars.example` to `.dev.vars` and fill in `GOOGLE_CLIENT_SECRET`.
+
+Google sign-in only signs in people who already have an account with that email.
+To create the very first admin through Google instead of `create-admin`, put their
+email in `BOOTSTRAP_ADMIN_EMAILS`, sign in once, then clear the variable.
+
+## Checks
+
+```sh
+npm test          # API tests, run inside the Workers runtime with a fresh D1
+npm run typecheck
+npm run build
+```
+
+## Deploying to Cloudflare
+
+First time only:
+
+```sh
+npx wrangler login
+npx wrangler d1 create slau_portal       # copy the printed database_id into wrangler.jsonc
+npx wrangler r2 bucket create slau-portal-files
+npm run db:migrate:remote
+npx wrangler secret put GOOGLE_CLIENT_SECRET
+npm run deploy
+npm run create-admin -- --email you@slau.ac.ug --name "Your Name" --remote --origin https://<your-domain>
+```
+
+Email: in the Cloudflare dashboard, add your domain to Email Service (Email → Email Sending),
+complete its DNS records, then set `EMAIL_FROM` in `wrangler.jsonc` to an address on that
+domain (for example `portal@slau.ac.ug`) and deploy. Until then emails are skipped and
+everything else works. Locally, emails are simulated and nothing is sent.
+
+After that, each release is `npm run db:migrate:remote` (if there are new migrations) and `npm run deploy`.
+
+## Security notes
+
+- Every permission is checked in the API (`requireRole` in `worker/lib/session.ts`); the screens only hide what a role cannot use.
+- Passwords are hashed with PBKDF2-SHA256 (100,000 iterations, the Workers maximum). Sign-in is locked for 15 minutes after 10 failed attempts on one account.
+- Accounts on the default password can only read their own session and change their password; every other API call returns 403 until they do. The default password is never shown on the public sign-in page.
+- Session cookies are HttpOnly and SameSite=Lax; only a SHA-256 hash of each session token and each password link is stored.
+- Requests that change data must be JSON and come from the portal's own origin.
+- The service worker never caches `/api/`, so personal data is never served from a cache.
+
+## Stages
+
+1. **Done:** project setup, database, sign-in (password and Google), roles, people and roles admin, default password with forced change, university settings, installable app.
+2. **Done:** semesters with dates, course units managed by administrators (who assign each unit's lecturer; a lecturer can teach any number of units), lecturers able to set only their units' Zoom links, module registration and drop, class lists, live module cards.
+3. **Done:** tuition payments that count only once an admin verifies them, duplicate-reference blocking, admin-recorded payments, per-student fees and manual clearance, university-wide clearance thresholds.
+4. **Done:** attendance registers (manual or from a Zoom participant report, with source and saver recorded), held-session log and missing-register list, missed-class summaries, weekly chart and heat map, assessments gated by tuition clearance on the server, answer sheets, marking, weighted results and PDF downloads. A sample Zoom report is in `samples/`.
+5. **Done:** documents on R2 (20 MB, upload progress, access checked per download), messages with live delivery, notification bell, calendar with events, missed-class emails, programme-change requests.
+6. **Done:** admin-only "Load demo data" / "Remove demo data" (Admin → Demo data). Records are tagged, loading twice creates no duplicates, and removal deletes only tagged records.
+
+## Next
+
+Under discussion: automatic attendance for online classes, so a student who joins the Zoom
+meeting and stays at least 10 to 15 minutes is marked present without the lecturer doing
+anything. The portal can only see the tap on Join Zoom, not time spent in the meeting, so
+the reliable way is Zoom's join and leave notifications sent to the portal (needs a Zoom
+Marketplace app on the account that hosts the classes). Open questions: whose Zoom accounts
+host classes, 10 or 15 minutes, and whether lecturers keep the ability to correct records.

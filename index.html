@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>St. Lawrence University Portal</title>
+    <meta
+      name="description"
+      content="Course registration, attendance, grades, tuition clearance and messages for St. Lawrence University students, lecturers and administrators."
+    />
+    <meta property="og:title" content="St. Lawrence University Portal" />
+    <meta
+      property="og:description"
+      content="Course registration, attendance, grades, tuition clearance and messages for St. Lawrence University students, lecturers and administrators."
+    />
+    <meta property="og:type" content="website" />
+
+    <!-- Progressive web app -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#9E0B1E" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="SLAU Portal" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+
+    <script src="/theme-init.js"></script>
+  </head>
+  <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-[#9E0B1E] selection:text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
