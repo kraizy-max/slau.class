@@ -221,6 +221,45 @@ function Gradebook({ assessment, onClose, onSaved }: { assessment: AssessmentVie
     setMarks(Object.fromEntries(data.rows.map((r) => [r.studentId, { score: r.score === null ? '' : String(r.score), remarks: r.remarks ?? '' }])));
   }, [data]);
 
+  const [notice, setNotice] = useState('');
+
+  // Fills the boxes from a sheet; nothing is stored until "Save marks".
+  async function importFile(file: File) {
+    setFormError('');
+    setNotice('');
+    try {
+      const rows: unknown[][] = /\.csv$/i.test(file.name)
+        ? (await file.text()).split(/\r?\n/).map((line) => line.split(/[,;]/).map((v) => v.replace(/^"|"$/g, '')))
+        : await (await import('read-excel-file')).default(file);
+      const clean = (v: unknown) => String(v ?? '').trim();
+      const head = rows.findIndex((r) => r.some((v) => /reg/i.test(clean(v))) && r.some((v) => /score|mark/i.test(clean(v))));
+      if (head < 0) throw new Error('The sheet needs column headings “Reg No” and “Score”.');
+      const col = (re: RegExp) => rows[head].findIndex((v) => re.test(clean(v)));
+      const [reg, score, remarks] = [col(/reg/i), col(/score|mark/i), col(/remark/i)];
+      const byReg = new Map((data?.rows ?? []).map((r) => [clean(r.regNumber).toLowerCase(), r.studentId]));
+      const next = { ...marks };
+      const skipped: string[] = [];
+      let filled = 0;
+      for (const row of rows.slice(head + 1)) {
+        const number = clean(row[reg]);
+        const value = clean(row[score]);
+        if (!number || !value) continue;
+        const id = byReg.get(number.toLowerCase());
+        const n = Number(value);
+        if (!id || !Number.isFinite(n) || n < 0 || n > assessment.maxScore) {
+          skipped.push(number);
+          continue;
+        }
+        next[id] = { score: value, remarks: remarks < 0 ? next[id].remarks : clean(row[remarks]).slice(0, 500) };
+        filled++;
+      }
+      setMarks(next);
+      setNotice(`${filled} marks filled in. Check them, then press “Save marks”.` + (skipped.length ? ` Skipped (not registered or bad score): ${skipped.join(', ')}` : ''));
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'That file could not be read.');
+    }
+  }
+
   async function save() {
     setFormError('');
     setSaving(true);
@@ -249,6 +288,20 @@ function Gradebook({ assessment, onClose, onSaved }: { assessment: AssessmentVie
         <p className="text-sm text-slate-500">No students are registered for this unit.</p>
       ) : (
         <div className="space-y-3">
+          <label className={`${secondaryButton} inline-block cursor-pointer`}>
+            Upload results (Excel or CSV)
+            <input
+              type="file"
+              accept=".xlsx,.csv"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) void importFile(file);
+              }}
+            />
+          </label>
+          {notice && <p className="text-xs text-slate-600 dark:text-slate-300">{notice}</p>}
           <div className="max-h-[55vh] overflow-y-auto">
             <table className="w-full text-sm">
               <thead>

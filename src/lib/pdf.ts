@@ -13,14 +13,36 @@ async function newDoc() {
 
 type Doc = Awaited<ReturnType<typeof newDoc>>;
 
-function header(doc: Doc, brand: string, title: string, subtitle: string): number {
+async function logoData(): Promise<string | null> {
+  try {
+    const res = await fetch('/slau-logo.png');
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function header(doc: Doc, brand: string, title: string, subtitle: string): Promise<number> {
   const width = doc.internal.pageSize.getWidth();
   let y = 48;
+  const logo = await logoData();
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(16);
-  doc.setTextColor(...CRIMSON);
-  doc.text(brand, MARGIN, y);
-  y += 18;
+  if (logo) {
+    doc.addImage(logo, 'PNG', MARGIN, 28, 212, 36); // logo is 766 x 130
+    y = 84;
+  } else {
+    doc.setFontSize(16);
+    doc.setTextColor(...CRIMSON);
+    doc.text(brand, MARGIN, y);
+    y += 18;
+  }
   doc.setFontSize(12);
   doc.setTextColor(15, 23, 42);
   doc.text(title, MARGIN, y);
@@ -53,7 +75,7 @@ function footer(doc: Doc, brand: string) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(148, 163, 184);
-    doc.text(`${brand} · Generated ${new Date().toLocaleString('en-UG', { dateStyle: 'medium', timeStyle: 'short' })}`, MARGIN, height - 24);
+    doc.text(`${brand} · Generated ${new Date().toLocaleString('en-UG', { dateStyle: 'medium', timeStyle: 'short', hour12: true })}`, MARGIN, height - 24);
     doc.text(`Page ${i} of ${pages}`, width - MARGIN, height - 24, { align: 'right' });
   }
 }
@@ -73,7 +95,7 @@ export async function downloadResultsPdf(params: {
   const { brand, semester, user, results } = params;
   const doc = await newDoc();
   const width = doc.internal.pageSize.getWidth();
-  let y = header(doc, brand, 'Student Academic Results', `Statement of continuous assessment results · ${semester}`);
+  let y = await header(doc, brand, 'Student Academic Results', `Statement of continuous assessment results · ${semester}`);
 
   doc.setFontSize(10);
   doc.setTextColor(51, 65, 85);
@@ -127,7 +149,7 @@ export async function downloadAnswerSheetPdf(params: {
   const doc = await newDoc();
   const width = doc.internal.pageSize.getWidth();
   const textWidth = width - MARGIN * 2;
-  let y = header(
+  let y = await header(
     doc,
     brand,
     `${ASSESSMENT_TYPE_LABEL[assessment.type]} answer sheet`,
