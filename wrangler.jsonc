@@ -3,7 +3,19 @@
   "name": "slau-class",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
-  "observability": { "enabled": true },
+    "observability": {
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": true,
+      "persist": true
+    },
+    "traces": {
+      "enabled": false,
+      "head_sampling_rate": 1,
+      "persist": true
+    }
+  },
 
   // The React app is served as static assets. Requests to /api/* always go to
   // the Hono Worker first; every other path falls back to index.html so the
