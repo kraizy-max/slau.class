@@ -1,3 +1,4 @@
+import { to12h } from '../../../shared/time';
 import { CheckCheck, FileUp, History, Save } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { attended, ATTENDANCE_LABEL, ATTENDANCE_STATUSES, SOURCE_LABEL, type AttendanceSource, type AttendanceStatus } from '../../../shared/academics';
@@ -61,7 +62,7 @@ function UnitAttendance({ unit }: { unit: CourseUnit }) {
           <input id="att-date" type="date" max={kampalaToday().isoDate} value={date} onChange={(e) => setDate(e.target.value)} className={`${inputClass} w-auto`} />
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400 pb-2">
-          Scheduled: {unit.scheduleDay} <span className="font-inter">{unit.startTime}–{unit.endTime}</span>
+          Scheduled: {unit.scheduleDay} <span className="font-inter">{to12h(unit.startTime)}–{to12h(unit.endTime)}</span>
         </p>
       </div>
       {date && <RegisterEditor key={`${date}-${version}`} unit={unit} date={date} onSaved={() => setVersion((v) => v + 1)} />}
@@ -215,7 +216,7 @@ function RegisterEditor({ unit, date, onSaved }: { unit: CourseUnit; date: strin
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {reg.session
-              ? `Saved ${new Date(reg.session.savedAt).toLocaleString('en-UG', { dateStyle: 'medium', timeStyle: 'short' })} by ${reg.session.savedByName ?? '—'} (${SOURCE_LABEL[reg.session.source]}).`
+              ? `Saved ${new Date(reg.session.savedAt).toLocaleString('en-UG', { dateStyle: 'medium', timeStyle: 'short', hour12: true })} by ${reg.session.savedByName ?? '—'} (${SOURCE_LABEL[reg.session.source]}).`
               : 'Not saved yet.'}{' '}
             Zoom minimum: <span className="font-inter">{minimum}</span> minutes.
           </p>

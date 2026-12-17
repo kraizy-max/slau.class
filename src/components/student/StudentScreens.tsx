@@ -1,3 +1,4 @@
+import { to12h } from '../../../shared/time';
 import { BookOpen, CheckCircle2, ChevronDown, ChevronRight, Lock, MessageSquare, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { findProgramme } from '../../../shared/programmes';
@@ -310,7 +311,7 @@ export function StudentModules({ onRequestChange }: { onRequestChange: (draft: s
                               <span className="font-inter">{unit.code}</span> · {unit.title}
                             </span>
                             <span className="block text-xs text-slate-500 dark:text-slate-400">
-                              {unit.credits} credits · {unit.scheduleDay} <span className="font-inter">{unit.startTime}–{unit.endTime}</span>
+                              {unit.credits} credits · {unit.scheduleDay} <span className="font-inter">{to12h(unit.startTime)}–{to12h(unit.endTime)}</span>
                               {unit.room ? ` · ${unit.room}` : ''} · {unit.lecturerName}
                             </span>
                           </span>

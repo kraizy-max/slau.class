@@ -1,3 +1,4 @@
+import { to12h } from '../../../shared/time';
 import { AlertCircle, Clock, ExternalLink, Link2Off, Lock, Video } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { lectureStatus } from '../../../shared/schedule';
@@ -53,7 +54,7 @@ export function ModuleCard({ unit, footer }: { unit: CourseUnit; footer?: ReactN
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             {unit.scheduleDay} ·{' '}
             <span className="font-inter tabular-nums">
-              {unit.startTime}–{unit.endTime}
+              {to12h(unit.startTime)}–{to12h(unit.endTime)}
             </span>
             {unit.room ? ` · ${unit.room}` : ''} · {unit.lecturerName}
           </div>
@@ -70,7 +71,7 @@ export function ModuleCard({ unit, footer }: { unit: CourseUnit; footer?: ReactN
               <span>{status.timerText}</span>
             </span>
             <span className="text-[11px] font-inter tabular-nums text-slate-500 dark:text-slate-400">
-              {status.durationMinutes} min ({unit.startTime}–{unit.endTime})
+              {status.durationMinutes} min ({to12h(unit.startTime)}–{to12h(unit.endTime)})
             </span>
           </div>
           {isLive && (

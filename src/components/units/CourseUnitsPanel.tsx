@@ -1,3 +1,4 @@
+import { to12h } from '../../../shared/time';
 import { BookPlus, Link2, Link2Off, Pencil, Trash2, UserMinus, UserPlus, Users, Video } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { cleanZoomUrl, WEEK_DAYS, type WeekDay } from '../../../shared/schedule';
@@ -115,7 +116,7 @@ export function CourseUnitsPanel() {
                     </div>
                   </td>
                   <td className="px-4 py-3 text-xs">
-                    {u.scheduleDay} <span className="font-inter">{u.startTime}–{u.endTime}</span>
+                    {u.scheduleDay} <span className="font-inter">{to12h(u.startTime)}–{to12h(u.endTime)}</span>
                     <div className="text-slate-500 dark:text-slate-400">{u.room || 'Online only'}</div>
                   </td>
                   <td className="px-4 py-3 text-xs">
@@ -456,7 +457,7 @@ function ZoomLinkDialog({ unit, onClose, onSaved }: { unit: CourseUnit; onClose:
     <Dialog title={`Zoom link · ${unit.code}`} onClose={onClose}>
       <form onSubmit={handleSubmit} noValidate className="space-y-3">
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          {unit.title} · {unit.scheduleDay} <span className="font-inter">{unit.startTime}–{unit.endTime}</span>. Registered students see a Join Zoom button
+          {unit.title} · {unit.scheduleDay} <span className="font-inter">{to12h(unit.startTime)}–{to12h(unit.endTime)}</span>. Registered students see a Join Zoom button
           during lecture hours.
         </p>
         <div>

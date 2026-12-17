@@ -1,3 +1,4 @@
+import { Avatar } from './Avatar';
 import { Bell, CheckCheck, KeyRound, LogOut, Menu, Moon, Sun, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useLive } from '../context/LiveContext';
@@ -160,6 +161,8 @@ export function PortalShell({
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
+          <Avatar initials={initials(user.displayName)} />
+          <span className="hidden lg:block text-xs font-semibold text-slate-900 dark:text-white max-w-[160px] truncate">{user.displayName}</span>
           <button
             type="button"
             onClick={toggleTheme}
@@ -213,7 +216,7 @@ export function PortalShell({
                           <div className="text-xs font-semibold text-slate-900 dark:text-white">{n.title}</div>
                           <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{n.body}</div>
                           <div className="text-[10px] text-slate-400 mt-1 font-inter">
-                            {new Date(n.createdAt).toLocaleString('en-UG', { dateStyle: 'medium', timeStyle: 'short' })}
+                            {new Date(n.createdAt).toLocaleString('en-UG', { dateStyle: 'medium', timeStyle: 'short', hour12: true })}
                           </div>
                         </button>
                       ))

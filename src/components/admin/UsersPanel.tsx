@@ -1,3 +1,4 @@
+import { to12h } from '../../../shared/time';
 import { KeyRound, Pencil, Search, UserPlus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { findProgramme } from '../../../shared/programmes';
@@ -454,7 +455,7 @@ function LecturerUnits({ lecturerId }: { lecturerId: string }) {
               <span>
                 <span className="font-inter font-semibold">{u.code}</span> · {u.title}
               </span>
-              <span className="text-slate-500">{u.scheduleDay} {u.startTime}</span>
+              <span className="text-slate-500">{u.scheduleDay} {to12h(u.startTime)}</span>
             </li>
           ))}
         </ul>

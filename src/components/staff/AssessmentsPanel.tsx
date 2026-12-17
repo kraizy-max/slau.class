@@ -360,7 +360,7 @@ function Gradebook({ assessment, onClose, onSaved }: { assessment: AssessmentVie
       {reading && (
         <Dialog title={`Answers · ${reading.displayName}`} onClose={() => setReading(null)} wide>
           <pre className="whitespace-pre-wrap font-sans text-sm text-slate-800 dark:text-slate-200">{reading.answerText}</pre>
-          <p className="text-[11px] text-slate-500 mt-3">Submitted {reading.submittedAt ? new Date(reading.submittedAt).toLocaleString('en-UG') : ''}</p>
+          <p className="text-[11px] text-slate-500 mt-3">Submitted {reading.submittedAt ? new Date(reading.submittedAt).toLocaleString('en-UG', { hour12: true }) : ''}</p>
         </Dialog>
       )}
     </Dialog>

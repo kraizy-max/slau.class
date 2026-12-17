@@ -17,6 +17,23 @@ me.get('/', async (c) => {
   return c.json({ user: signedInUser(c), settings: await getSettings(c.env.DB) });
 });
 
+// Profile picture: a small JPEG the browser has already resized, one per person, kept in R2.
+me.get('/avatar', async (c) => {
+  const photo = await c.env.FILES.get(`avatars/${signedInUser(c).id}`);
+  if (!photo) return c.body(null, 404);
+  return c.body(photo.body, 200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+});
+
+me.put('/avatar', async (c) => {
+  const { image } = await readJson(
+    c,
+    z.object({ image: z.string().max(300_000, 'That picture is too large.').regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/, 'Choose a picture.') })
+  );
+  const bytes = Uint8Array.from(atob(image.slice(image.indexOf(',') + 1)), (ch) => ch.charCodeAt(0));
+  await c.env.FILES.put(`avatars/${signedInUser(c).id}`, bytes, { httpMetadata: { contentType: 'image/jpeg' } });
+  return c.json({ ok: true });
+});
+
 /** Change your own password. Users who only use Google may set one without a current password. */
 me.post('/password', async (c) => {
   const body = await readJson(

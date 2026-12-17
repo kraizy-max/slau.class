@@ -154,7 +154,7 @@ function PaymentsTable({ status, query }: { status: 'pending' | ''; query: strin
                   <td className="px-4 py-3 text-xs font-inter whitespace-nowrap">{p.paidOn}</td>
                   <td className="px-4 py-3 text-xs">
                     {status === 'pending' ? (
-                      <span className="font-inter whitespace-nowrap">{new Date(p.submittedAt).toLocaleString('en-UG', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+                      <span className="font-inter whitespace-nowrap">{new Date(p.submittedAt).toLocaleString('en-UG', { dateStyle: 'medium', timeStyle: 'short', hour12: true })}</span>
                     ) : (
                       <>
                         <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLE[p.status]}`}>{PAYMENT_STATUS_LABEL[p.status]}</span>

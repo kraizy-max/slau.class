@@ -230,7 +230,7 @@ function Thread({
               <div className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm whitespace-pre-wrap ${mine ? 'bg-[#9E0B1E] text-white rounded-br-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-bl-sm'}`}>
                 {m.body}
                 <div className={`text-[10px] mt-1 font-inter ${mine ? 'text-white/70' : 'text-slate-500'}`}>
-                  {new Date(m.createdAt).toLocaleString('en-UG', { dateStyle: 'short', timeStyle: 'short' })}
+                  {new Date(m.createdAt).toLocaleString('en-UG', { dateStyle: 'short', timeStyle: 'short', hour12: true })}
                   {mine && m.readAt ? ' · Read' : ''}
                 </div>
               </div>
