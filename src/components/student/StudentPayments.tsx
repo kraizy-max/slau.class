@@ -103,6 +103,13 @@ export function StudentPayments() {
           <div className="text-xl sm:text-2xl font-bold font-inter tabular-nums text-slate-900 dark:text-white mt-1">{clearance.percent}%</div>
         </div>
       </div>
+      {data.bursaries.length > 0 && (
+        <p className="text-xs text-emerald-900 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 rounded-xl px-4 py-3">
+          Bursary: {data.bursaries.map((b) => `${b.sponsorName} (${b.percent}%)`).join(', ')} covers{' '}
+          <span className="font-inter font-semibold">UGX {clearance.bursary.toLocaleString('en-UG')}</span> of your fee. It counts towards your tuition
+          progress and is already taken off your balance.
+        </p>
+      )}
       {clearance.fee === null && (
         <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-xl px-4 py-3">
           Your tuition fee for this semester has not been set yet. You can still submit payments; the bursar’s office will set your fee.

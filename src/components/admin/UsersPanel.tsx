@@ -10,7 +10,7 @@ import { useApiData } from '../../lib/useApiData';
 import { Dialog, inputClass, labelClass, smallButton } from '../ui';
 import { CredentialsDialog } from './CredentialsDialog';
 
-const ROLE_LABEL: Record<Role, string> = { student: 'Student', lecturer: 'Lecturer', admin: 'Administrator' };
+const ROLE_LABEL: Record<Role, string> = { student: 'Student', lecturer: 'Lecturer', admin: 'Administrator', bursar: 'Bursar' };
 const STATUS_STYLE = {
   active: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
   invited: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
@@ -111,6 +111,7 @@ export function UsersPanel() {
           <option value="student">Students</option>
           <option value="lecturer">Lecturers</option>
           <option value="admin">Administrators</option>
+          <option value="bursar">Bursars</option>
         </select>
       </div>
 
@@ -281,6 +282,7 @@ function AddPersonDialog({
             <option value="student">Student</option>
             <option value="lecturer">Lecturer</option>
             <option value="admin">Administrator</option>
+            <option value="bursar">Bursar (fees only)</option>
           </select>
         </div>
         <div>
@@ -379,6 +381,7 @@ function EditPersonDialog({
               <option value="student">Student</option>
               <option value="lecturer">Lecturer</option>
               <option value="admin">Administrator</option>
+              <option value="bursar">Bursar (fees only)</option>
             </select>
           </div>
           <div>

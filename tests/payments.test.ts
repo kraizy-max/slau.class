@@ -22,13 +22,13 @@ async function submit(client: Client, amount: number, reference = ref()) {
 async function setup() {
   const { client: admin } = await signedIn('admin');
   const { client: student, user } = await signedIn('student');
-  const res = await admin.put(`/api/admin/tuition/${user.id}`, { fee: 2_500_000, manualClearance: false });
+  const res = await admin.put(`/api/finance/tuition/${user.id}`, { fee: 2_500_000, manualClearance: false });
   expect(res.status).toBe(200);
   return { admin, student, user };
 }
 
 async function pendingIdFor(admin: Client, studentId: string): Promise<string> {
-  const list = (await (await admin.get('/api/admin/payments?status=pending')).json()) as {
+  const list = (await (await admin.get('/api/finance/payments?status=pending')).json()) as {
     payments: Array<{ id: string; studentId: string }>;
   };
   return list.payments.find((p) => p.studentId === studentId)!.id;
@@ -48,7 +48,7 @@ describe('issue 1: students cannot clear themselves', () => {
     expect(pending.clearance.coursework).toBe(false);
     expect(pending.payments[0].status).toBe('pending');
 
-    expect((await admin.post(`/api/admin/payments/${await pendingIdFor(admin, user.id)}/approve`)).status).toBe(200);
+    expect((await admin.post(`/api/finance/payments/${await pendingIdFor(admin, user.id)}/approve`)).status).toBe(200);
     const after = await myTuition(student);
     expect(after.clearance.paid).toBe(2_000_000);
     expect(after.clearance.percent).toBe(80);
@@ -63,11 +63,11 @@ describe('issue 1: students cannot clear themselves', () => {
     const id = await pendingIdFor(admin, user.id);
     const { client: lecturer } = await signedIn('lecturer');
     for (const client of [student, lecturer]) {
-      expect((await client.post(`/api/admin/payments/${id}/approve`)).status).toBe(403);
-      expect((await client.post(`/api/admin/payments/${id}/reject`, { reason: 'not valid' })).status).toBe(403);
-      expect((await client.put(`/api/admin/tuition/${user.id}`, { fee: 1, manualClearance: true, note: 'x' })).status).toBe(403);
+      expect((await client.post(`/api/finance/payments/${id}/approve`)).status).toBe(403);
+      expect((await client.post(`/api/finance/payments/${id}/reject`, { reason: 'not valid' })).status).toBe(403);
+      expect((await client.put(`/api/finance/tuition/${user.id}`, { fee: 1, manualClearance: true, note: 'x' })).status).toBe(403);
     }
-    expect((await new Client().post(`/api/admin/payments/${id}/approve`)).status).toBe(401);
+    expect((await new Client().post(`/api/finance/payments/${id}/approve`)).status).toBe(401);
   });
 
   it('students cannot record a payment as verified or use admin-only methods', async () => {
@@ -93,8 +93,8 @@ describe('issue 1: students cannot clear themselves', () => {
     expect((await submit(other, 300_000, reference)).status).toBe(201);
 
     const id = await pendingIdFor(admin, user.id);
-    expect((await admin.post(`/api/admin/payments/${id}/reject`, { reason: 'no' })).status).toBe(400); // reason too short
-    expect((await admin.post(`/api/admin/payments/${id}/reject`, { reason: 'Amount does not match the bank slip.' })).status).toBe(200);
+    expect((await admin.post(`/api/finance/payments/${id}/reject`, { reason: 'no' })).status).toBe(400); // reason too short
+    expect((await admin.post(`/api/finance/payments/${id}/reject`, { reason: 'Amount does not match the bank slip.' })).status).toBe(200);
     const mine = await myTuition(student);
     expect(mine.payments[0].status).toBe('rejected');
     expect(mine.payments[0].rejectionReason).toBe('Amount does not match the bank slip.');
@@ -105,9 +105,9 @@ describe('issue 1: students cannot clear themselves', () => {
     const { admin, student, user } = await setup();
     await submit(student, 100_000);
     const id = await pendingIdFor(admin, user.id);
-    expect((await admin.post(`/api/admin/payments/${id}/approve`)).status).toBe(200);
-    expect((await admin.post(`/api/admin/payments/${id}/approve`)).status).toBe(409);
-    expect((await admin.post(`/api/admin/payments/${id}/reject`, { reason: 'changed my mind' })).status).toBe(409);
+    expect((await admin.post(`/api/finance/payments/${id}/approve`)).status).toBe(200);
+    expect((await admin.post(`/api/finance/payments/${id}/approve`)).status).toBe(409);
+    expect((await admin.post(`/api/finance/payments/${id}/reject`, { reason: 'changed my mind' })).status).toBe(409);
   });
 });
 
@@ -115,12 +115,12 @@ describe('issue 5: total paid is always the sum of verified payments', () => {
   it('matches the verified rows exactly, ignoring pending and rejected ones', async () => {
     const { admin, student, user } = await setup();
     await submit(student, 400_000);
-    await admin.post(`/api/admin/payments/${await pendingIdFor(admin, user.id)}/approve`);
+    await admin.post(`/api/finance/payments/${await pendingIdFor(admin, user.id)}/approve`);
     await submit(student, 700_000);
-    await admin.post(`/api/admin/payments/${await pendingIdFor(admin, user.id)}/reject`, { reason: 'Duplicate of an earlier slip.' });
+    await admin.post(`/api/finance/payments/${await pendingIdFor(admin, user.id)}/reject`, { reason: 'Duplicate of an earlier slip.' });
     await submit(student, 900_000); // stays pending
     // An admin-recorded opening balance is verified at once.
-    const recorded = await admin.post('/api/admin/payments', {
+    const recorded = await admin.post('/api/finance/payments', {
       regNumber: user.regNumber,
       amount: 500_000,
       method: 'opening_balance',
@@ -136,7 +136,7 @@ describe('issue 5: total paid is always the sum of verified payments', () => {
     expect(mine.clearance.pending).toBe(900_000);
     expect(mine.clearance.balance).toBe(2_500_000 - 900_000);
 
-    const table = (await (await admin.get('/api/admin/tuition')).json()) as {
+    const table = (await (await admin.get('/api/finance/tuition')).json()) as {
       rows: Array<{ studentId: string; clearance: { paid: number } }>;
     };
     expect(table.rows.find((r) => r.studentId === user.id)!.clearance.paid).toBe(verifiedSum);
@@ -146,7 +146,7 @@ describe('issue 5: total paid is always the sum of verified payments', () => {
 describe('issue 4: clearance follows the university-wide thresholds', () => {
   it('changing the exam threshold changes every student’s exam clearance at once', async () => {
     const { admin, student, user } = await setup();
-    await admin.post('/api/admin/payments', { regNumber: user.regNumber, amount: 1_750_000, method: 'cash', reference: ref(), paidOn: '2026-12-01' });
+    await admin.post('/api/finance/payments', { regNumber: user.regNumber, amount: 1_750_000, method: 'cash', reference: ref(), paidOn: '2026-12-01' });
     let mine = await myTuition(student); // 70%
     expect(mine.clearance.percent).toBe(70);
     expect(mine.clearance.coursework).toBe(true);
@@ -165,9 +165,9 @@ describe('issue 4: clearance follows the university-wide thresholds', () => {
     expect(mine.clearance.fee).toBeNull();
     expect(mine.clearance.coursework).toBe(false);
 
-    expect((await admin.put(`/api/admin/tuition/${user.id}`, { fee: null, manualClearance: true })).status).toBe(400);
+    expect((await admin.put(`/api/finance/tuition/${user.id}`, { fee: null, manualClearance: true })).status).toBe(400);
     expect(
-      (await admin.put(`/api/admin/tuition/${user.id}`, { fee: null, manualClearance: true, note: 'Sponsored by district bursary' })).status
+      (await admin.put(`/api/finance/tuition/${user.id}`, { fee: null, manualClearance: true, note: 'Sponsored by district bursary' })).status
     ).toBe(200);
     const cleared = await myTuition(student);
     expect(cleared.clearance.exam).toBe(true);

@@ -123,8 +123,8 @@ describe('notifications', () => {
     const { client: admin } = await signedIn('admin');
     const { client: student, user } = await signedIn('student');
     await student.post('/api/payments', { amount: 100_000, method: 'mobile_money', reference: `N-${Date.now()}`, paidOn: '2026-12-01' });
-    const pending = (await (await admin.get('/api/admin/payments?status=pending')).json()) as { payments: Array<{ id: string; studentId: string }> };
-    await admin.post(`/api/admin/payments/${pending.payments.find((p) => p.studentId === user.id)!.id}/approve`);
+    const pending = (await (await admin.get('/api/finance/payments?status=pending')).json()) as { payments: Array<{ id: string; studentId: string }> };
+    await admin.post(`/api/finance/payments/${pending.payments.find((p) => p.studentId === user.id)!.id}/approve`);
 
     const bell = (await (await student.get('/api/notifications')).json()) as { notifications: NotificationView[]; unread: number };
     expect(bell.unread).toBe(1);

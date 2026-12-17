@@ -2,9 +2,13 @@
 
 import type { SemesterStatus, WeekDay } from './schedule';
 import type { AssessmentType, AttendanceSource, AttendanceStatus } from './academics';
-import type { Clearance, PaymentMethod, PaymentStatus } from './tuition';
+import type { Clearance, FeeSource, PaymentMethod, PaymentStatus } from './tuition';
 
-export type Role = 'student' | 'lecturer' | 'admin';
+/**
+ * A bursar is an account that sees only fees: tuition per programme, bursaries,
+ * payments and clearance. (Stored as an administrator with admin_scope = 'bursar'.)
+ */
+export type Role = 'student' | 'lecturer' | 'admin' | 'bursar';
 export type AccountStatus = 'invited' | 'active' | 'disabled';
 
 export interface SessionUser {
@@ -139,12 +143,20 @@ export interface PaymentRecord {
   reviewedAt: string | null;
 }
 
+export interface BursaryShare {
+  sponsorName: string;
+  percent: number;
+}
+
 export interface StudentTuition {
   semesterId: string;
   semesterName: string;
   clearance: Clearance;
-  /** True when the fee is the university default rather than one set for this student. */
+  /** True when the fee was not set for this student (it is the programme fee or the university default). */
   usesDefaultFee: boolean;
+  feeSource: FeeSource;
+  /** Sponsors covering part of this student's tuition this semester. */
+  bursaries: BursaryShare[];
   note: string | null;
   payments: PaymentRecord[];
 }
@@ -156,8 +168,67 @@ export interface AdminTuitionRow {
   programmeCode: string | null;
   ownFee: number | null;
   usesDefaultFee: boolean;
+  feeSource: FeeSource;
   note: string | null;
   clearance: Clearance;
+}
+
+export interface ProgrammeFeeRow {
+  programmeCode: string;
+  programmeName: string;
+  faculty: string;
+  /** Null when no fee is set for the programme (students then use the university default). */
+  fee: number | null;
+  students: number;
+}
+
+export interface BursaryRecord {
+  id: string;
+  studentId: string;
+  studentName: string;
+  regNumber: string | null;
+  programmeCode: string | null;
+  semesterId: string;
+  semesterName: string;
+  percent: number;
+  /** UGX covered: the student's fee times the percentage; null while no fee is set. */
+  amount: number | null;
+  sponsorName: string;
+  note: string | null;
+  createdByName: string | null;
+  createdAt: string;
+}
+
+export interface FinanceSummaryRow {
+  /** A programme code, or "—" for students with none. */
+  key: string;
+  label: string;
+  students: number;
+  /** Total of the fees of students whose fee is known. */
+  expected: number;
+  collected: number;
+  bursary: number;
+  outstanding: number;
+  clearedCoursework: number;
+  clearedExam: number;
+}
+
+export interface FinanceSummary {
+  semesterId: string;
+  semesterName: string;
+  students: number;
+  /** Students with no fee set at all: neither their own, a programme fee nor a default. */
+  withoutFee: number;
+  expected: number;
+  collected: number;
+  bursary: number;
+  outstanding: number;
+  pendingCount: number;
+  pendingAmount: number;
+  clearedCoursework: number;
+  clearedExam: number;
+  withBursary: number;
+  byProgramme: FinanceSummaryRow[];
 }
 
 // ------------------------------------------------------------------ attendance

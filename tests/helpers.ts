@@ -46,7 +46,7 @@ export class Client {
 let counter = 0;
 
 export async function makeUser(opts: {
-  role: 'student' | 'lecturer' | 'admin';
+  role: 'student' | 'lecturer' | 'admin' | 'bursar';
   password?: string;
   email?: string;
   regNumber?: string;
@@ -56,17 +56,21 @@ export async function makeUser(opts: {
   counter += 1;
   const id = crypto.randomUUID();
   const email = opts.email ?? (opts.role === 'student' ? null : `${opts.role}${counter}@slau.ac.ug`);
+  // A bursar is stored as an administrator account limited to fees.
+  const storedRole = opts.role === 'bursar' ? 'admin' : opts.role;
+  const adminScope = opts.role === 'bursar' ? 'bursar' : null;
   const reg = opts.regNumber ?? (opts.role === 'student' ? `BAIT/2025/${String(counter).padStart(3, '0')}` : null);
   await env.DB.prepare(
-    `INSERT INTO users (id, email, reg_number, display_name, role, status, programme_code, password_hash)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO users (id, email, reg_number, display_name, role, admin_scope, status, programme_code, password_hash)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       id,
       email,
       reg,
       opts.name ?? `Test ${opts.role} ${counter}`,
-      opts.role,
+      storedRole,
+      adminScope,
       opts.status ?? 'active',
       reg ? reg.split('/')[0] : null,
       opts.password ? await hashPassword(opts.password) : null
@@ -75,7 +79,7 @@ export async function makeUser(opts: {
   return { id, email, regNumber: reg };
 }
 
-export async function signedIn(role: 'student' | 'lecturer' | 'admin') {
+export async function signedIn(role: 'student' | 'lecturer' | 'admin' | 'bursar') {
   const user = await makeUser({ role, password: 'correct-horse' });
   const client = new Client();
   const res = await client.post('/api/auth/login', {

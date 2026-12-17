@@ -89,7 +89,7 @@ describe('issue 6: demo data', () => {
     const { client: admin } = await signedIn('admin');
     const { user } = await signedIn('student');
     const lecturer = await makeUser({ role: 'lecturer' });
-    await admin.put(`/api/admin/tuition/${user.id}`, { fee: 1_500_000, manualClearance: false });
+    await admin.put(`/api/finance/tuition/${user.id}`, { fee: 1_500_000, manualClearance: false });
     await admin.request('DELETE', '/api/admin/demo');
     expect((await admin.post('/api/admin/demo', { studentRegNumber: user.regNumber, lecturerId: lecturer.id })).status).toBe(200);
     await admin.request('DELETE', '/api/admin/demo');

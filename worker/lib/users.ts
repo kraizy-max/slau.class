@@ -1,11 +1,15 @@
 import type { AccountStatus, Role, SessionUser } from '../../shared/types';
 
+/** The role column as stored: a bursar is an 'admin' row with admin_scope = 'bursar'. */
+export type StoredRole = 'student' | 'lecturer' | 'admin';
+
 export interface UserRow {
   id: string;
   email: string | null;
   reg_number: string | null;
   display_name: string;
-  role: Role;
+  role: StoredRole;
+  admin_scope: 'bursar' | null;
   status: AccountStatus;
   programme_code: string | null;
   year_of_study: string | null;
@@ -17,10 +21,25 @@ export interface UserRow {
   updated_at: string;
 }
 
+/** The role the portal acts on: 'bursar' for a fees-only account, else the stored role. */
+export function effectiveRole(row: Pick<UserRow, 'role' | 'admin_scope'>): Role {
+  return row.role === 'admin' && row.admin_scope === 'bursar' ? 'bursar' : row.role;
+}
+
+/** Splits a portal role into the two columns it is stored in. */
+export function storedRole(role: Role): { role: StoredRole; adminScope: 'bursar' | null } {
+  return role === 'bursar' ? { role: 'admin', adminScope: 'bursar' } : { role, adminScope: null };
+}
+
+/** SQL that yields the effective role of a users row aliased `alias`. */
+export function roleSql(alias = 'u'): string {
+  return `CASE WHEN ${alias}.role = 'admin' AND ${alias}.admin_scope = 'bursar' THEN 'bursar' ELSE ${alias}.role END`;
+}
+
 export function toSessionUser(row: UserRow): SessionUser {
   return {
     id: row.id,
-    role: row.role,
+    role: effectiveRole(row),
     status: row.status,
     displayName: row.display_name,
     email: row.email,

@@ -130,7 +130,7 @@ async function announce(c: Context<AppEnv>, row: { course_unit_id: string; unit_
 
 // ------------------------------------------------------------------ listing
 
-materialRoutes.get('/materials', requireRole(), async (c) => {
+materialRoutes.get('/materials', requireRole('student', 'lecturer', 'admin'), async (c) => {
   const viewer = signedInUser(c);
   const unitId = c.req.query('courseUnitId');
   const where: string[] = [];
@@ -272,7 +272,7 @@ materialRoutes.delete('/materials/:id', requireRole('lecturer', 'admin'), async 
 
 // ------------------------------------------------------------------ downloading
 
-materialRoutes.get('/materials/:id/download', requireRole(), async (c) => {
+materialRoutes.get('/materials/:id/download', requireRole('student', 'lecturer', 'admin'), async (c) => {
   const viewer = signedInUser(c);
   const row = await c.env.DB.prepare(`${MATERIAL_SELECT} WHERE m.id = ?`).bind(c.req.param('id')).first<MaterialRow>();
   if (!row || !row.file_key || !(await canRead(c.env.DB, viewer, row))) {

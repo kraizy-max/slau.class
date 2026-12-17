@@ -16,7 +16,7 @@ import { materialRoutes } from './routes/materials';
 import { messageRoutes } from './routes/messages';
 import { courses, enrollments } from './routes/courses';
 import { me } from './routes/me';
-import { adminPayments, payments } from './routes/payments';
+import { finance, payments } from './routes/payments';
 import { semesters } from './routes/semesters';
 
 const app = new Hono<AppEnv>().basePath('/api');
@@ -70,7 +70,7 @@ app.get('/programmes', requireRole(), async (c) => {
 app.route('/auth', auth);
 app.route('/me', me);
 app.route('/admin', admin);
-app.route('/admin', adminPayments);
+app.route('/finance', finance);
 app.route('/admin', demoRoutes);
 app.route('/payments', payments);
 app.route('/semesters', semesters);

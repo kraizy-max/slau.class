@@ -11,13 +11,13 @@ import { hashPassword } from '../lib/crypto';
 import { ApiError, nowIso, readJson } from '../lib/http';
 import { requireRole, signedInUser } from '../lib/session';
 import { FIELD_TO_KEY, getSettings } from '../lib/settings';
-import { audit, getUserById, toSessionUser, type UserRow } from '../lib/users';
+import { audit, effectiveRole, getUserById, storedRole, toSessionUser, type UserRow } from '../lib/users';
 
 export const admin = new Hono<AppEnv>();
 
 admin.use(requireRole('admin'));
 
-const ROLE = z.enum(['student', 'lecturer', 'admin']);
+const ROLE = z.enum(['student', 'lecturer', 'admin', 'bursar']);
 const NAME = z.string().trim().min(2, 'Enter a full name.').max(120);
 const EMAIL = z.string().trim().toLowerCase().email('Enter a valid email address.').max(160);
 const YEAR = z.string().trim().max(32);
@@ -32,7 +32,7 @@ function isUniqueViolation(err: unknown): string | null {
 
 async function activeAdminCount(db: D1Database): Promise<number> {
   const row = await db
-    .prepare(`SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND status != 'disabled'`)
+    .prepare(`SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND admin_scope IS NULL AND status != 'disabled'`)
     .first<{ n: number }>();
   return row?.n ?? 0;
 }
@@ -54,7 +54,7 @@ async function unitsFor(db: D1Database, ids: string[]): Promise<Map<string, stri
 }
 
 async function toAdminRow(db: D1Database, row: UserRow): Promise<AdminUserRow> {
-  const units = row.role === 'lecturer' ? ((await unitsFor(db, [row.id])).get(row.id) ?? []) : [];
+  const units = effectiveRole(row) === 'lecturer' ? ((await unitsFor(db, [row.id])).get(row.id) ?? []) : [];
   return { ...toSessionUser(row), createdAt: row.created_at, units };
 }
 
@@ -63,7 +63,11 @@ admin.get('/users', async (c) => {
   const q = (c.req.query('q') ?? '').trim();
   const where: string[] = [];
   const args: unknown[] = [];
-  if (role && ROLE.safeParse(role).success) {
+  if (role === 'admin') {
+    where.push(`role = 'admin' AND admin_scope IS NULL`);
+  } else if (role === 'bursar') {
+    where.push(`role = 'admin' AND admin_scope = 'bursar'`);
+  } else if (role && ROLE.safeParse(role).success) {
     where.push('role = ?');
     args.push(role);
   }
@@ -73,11 +77,11 @@ admin.get('/users', async (c) => {
     args.push(like, like, like);
   }
   const sql = `SELECT * FROM users ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-               ORDER BY role, display_name LIMIT 500`;
+               ORDER BY role, admin_scope, display_name LIMIT 500`;
   const { results } = await c.env.DB.prepare(sql).bind(...args).all<UserRow>();
   const units = await unitsFor(
     c.env.DB,
-    results.filter((r) => r.role === 'lecturer').map((r) => r.id)
+    results.filter((r) => effectiveRole(r) === 'lecturer').map((r) => r.id)
   );
   const users: AdminUserRow[] = results.map((r) => ({
     ...toSessionUser(r),
@@ -121,19 +125,21 @@ admin.post('/users', async (c) => {
 
   // New accounts start on the default password and must replace it at first sign-in.
   const passwordHash = await hashPassword(c.env.DEFAULT_PASSWORD);
+  const stored = storedRole(body.role);
 
   try {
     await c.env.DB.prepare(
-      `INSERT INTO users (id, email, reg_number, display_name, role, status, programme_code, year_of_study,
+      `INSERT INTO users (id, email, reg_number, display_name, role, admin_scope, status, programme_code, year_of_study,
          password_hash, must_change_password, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, 1, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, 1, ?, ?)`
     )
       .bind(
         id,
         body.email ?? null,
         regNumber,
         body.displayName,
-        body.role,
+        stored.role,
+        stored.adminScope,
         programmeCode,
         body.role === 'student' ? (body.yearOfStudy || null) : null,
         passwordHash,
@@ -170,19 +176,20 @@ admin.patch('/users/:id', async (c) => {
   const target = await getUserById(db, c.req.param('id'));
   if (!target) throw new ApiError(404, 'No such account.', 'not_found');
 
-  const nextRole = body.role ?? target.role;
+  const targetRole = effectiveRole(target);
+  const nextRole = body.role ?? targetRole;
   const nextStatus = body.status ?? target.status;
 
   if (target.id === actor.id && (nextRole !== 'admin' || nextStatus === 'disabled')) {
     throw new ApiError(400, 'You cannot remove your own administrator access or disable your own account.', 'self_lockout');
   }
-  if (target.role === 'admin' && target.status !== 'disabled' && (nextRole !== 'admin' || nextStatus === 'disabled')) {
+  if (targetRole === 'admin' && target.status !== 'disabled' && (nextRole !== 'admin' || nextStatus === 'disabled')) {
     if ((await activeAdminCount(db)) <= 1) {
       throw new ApiError(400, 'There must always be at least one active administrator.', 'last_admin');
     }
   }
 
-  if (target.role === 'lecturer' && nextRole !== 'lecturer') {
+  if (targetRole === 'lecturer' && nextRole !== 'lecturer') {
     const teaching = await db.prepare('SELECT COUNT(*) AS n FROM course_units WHERE lecturer_id = ?').bind(target.id).first<{ n: number }>();
     if (teaching?.n) {
       throw new ApiError(409, `${target.display_name} teaches ${teaching.n} course unit(s). Assign them to another lecturer first.`, 'teaches_units');
@@ -215,22 +222,23 @@ admin.patch('/users/:id', async (c) => {
   const statements = [
     db
       .prepare(
-        `UPDATE users SET display_name = ?, email = ?, reg_number = ?, programme_code = ?, role = ?, status = ?,
-           year_of_study = ?, updated_at = ? WHERE id = ?`
+        `UPDATE users SET display_name = ?, email = ?, reg_number = ?, programme_code = ?, role = ?, admin_scope = ?,
+           status = ?, year_of_study = ?, updated_at = ? WHERE id = ?`
       )
       .bind(
         body.displayName ?? target.display_name,
         email,
         regNumber,
         programmeCode,
-        nextRole,
+        storedRole(nextRole).role,
+        storedRole(nextRole).adminScope,
         status,
         nextRole === 'student' ? (body.yearOfStudy === undefined ? target.year_of_study : body.yearOfStudy) : null,
         nowIso(),
         target.id
       ),
   ];
-  if (status === 'disabled' || nextRole !== target.role) {
+  if (status === 'disabled' || nextRole !== targetRole) {
     // Sign the person out everywhere so the change takes effect immediately.
     statements.push(db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(target.id));
   }

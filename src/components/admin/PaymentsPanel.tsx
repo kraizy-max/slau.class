@@ -94,7 +94,7 @@ function PaymentsTable({ status, query }: { status: 'pending' | ''; query: strin
   const params = new URLSearchParams();
   if (status) params.set('status', status);
   if (query.trim()) params.set('q', query.trim());
-  const { data, error, loading, reload } = useApiData<{ payments: PaymentRecord[] }>(`/admin/payments?${params}`);
+  const { data, error, loading, reload } = useApiData<{ payments: PaymentRecord[] }>(`/finance/payments?${params}`);
   const [rejecting, setRejecting] = useState<PaymentRecord | null>(null);
   const [busyId, setBusyId] = useState('');
 
@@ -102,7 +102,7 @@ function PaymentsTable({ status, query }: { status: 'pending' | ''; query: strin
     if (!window.confirm(`Verify ${formatUgx(p.amount)} from ${p.studentName} (ref ${p.reference})? It will count towards their clearance.`)) return;
     setBusyId(p.id);
     try {
-      await api.post(`/admin/payments/${p.id}/approve`);
+      await api.post(`/finance/payments/${p.id}/approve`);
       toast({ title: 'Payment verified', message: `${p.studentName}: ${formatUgx(p.amount)}`, tone: 'success' });
       await reload();
     } catch (err) {
@@ -214,7 +214,7 @@ function RejectDialog({ payment, onClose, onDone }: { payment: PaymentRecord; on
     e.preventDefault();
     setSaving(true);
     try {
-      await api.post(`/admin/payments/${payment.id}/reject`, { reason });
+      await api.post(`/finance/payments/${payment.id}/reject`, { reason });
       toast({ title: 'Payment rejected', message: `${payment.studentName} will see your reason.`, tone: 'info' });
       onDone();
     } catch (err) {
@@ -262,7 +262,7 @@ function RecordPaymentDialog({ onClose, onSaved }: { onClose: () => void; onSave
     setError('');
     setSaving(true);
     try {
-      await api.post('/admin/payments', { regNumber, amount: Number(amount.replace(/[^\d]/g, '')), method, reference, paidOn });
+      await api.post('/finance/payments', { regNumber, amount: Number(amount.replace(/[^\d]/g, '')), method, reference, paidOn });
       toast({ title: 'Payment recorded', message: 'It is verified and counts towards the student’s clearance now.', tone: 'success' });
       onSaved();
     } catch (err) {
@@ -329,7 +329,7 @@ function AccountsTable({ query }: { query: string }) {
   const { settings } = useSignedIn();
   const params = new URLSearchParams();
   if (query.trim()) params.set('q', query.trim());
-  const { data, error, loading, reload } = useApiData<{ semesterName: string; rows: AdminTuitionRow[] }>(`/admin/tuition?${params}`);
+  const { data, error, loading, reload } = useApiData<{ semesterName: string; rows: AdminTuitionRow[] }>(`/finance/tuition?${params}`);
   const [editing, setEditing] = useState<AdminTuitionRow | null>(null);
   const rows = data?.rows ?? [];
 
@@ -337,7 +337,7 @@ function AccountsTable({ query }: { query: string }) {
     <>
       {error && <p className="text-sm text-red-700 dark:text-red-300">{error}</p>}
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        Default fee: {settings.defaultTuitionFee > 0 ? formatUgx(settings.defaultTuitionFee) : 'not set (change it in Settings)'} · Clearance at{' '}
+        Default fee: {settings.defaultTuitionFee > 0 ? formatUgx(settings.defaultTuitionFee) : 'not set (the administrator sets it in Settings)'} · Programme fees are under Fees by programme · Clearance at{' '}
         {settings.courseworkClearancePercent}% for coursework and {settings.examClearancePercent}% for exams.
       </p>
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-x-auto">
@@ -347,6 +347,7 @@ function AccountsTable({ query }: { query: string }) {
               <th className="px-4 py-3 font-semibold">Student</th>
               <th className="px-4 py-3 font-semibold text-right">Fee</th>
               <th className="px-4 py-3 font-semibold text-right">Paid (verified)</th>
+              <th className="px-4 py-3 font-semibold text-right">Bursary</th>
               <th className="px-4 py-3 font-semibold text-right">Pending</th>
               <th className="px-4 py-3 font-semibold text-right">%</th>
               <th className="px-4 py-3 font-semibold">Clearance</th>
@@ -356,11 +357,11 @@ function AccountsTable({ query }: { query: string }) {
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {loading && !data ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-xs text-slate-500">Loading…</td>
+                <td colSpan={8} className="px-4 py-8 text-center text-xs text-slate-500">Loading…</td>
               </tr>
             ) : rows.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-xs text-slate-500">No students found.</td>
+                <td colSpan={8} className="px-4 py-8 text-center text-xs text-slate-500">No students found.</td>
               </tr>
             ) : (
               rows.map((r) => (
@@ -371,9 +372,21 @@ function AccountsTable({ query }: { query: string }) {
                   </td>
                   <td className="px-4 py-3 text-right font-inter tabular-nums text-xs whitespace-nowrap">
                     {r.clearance.fee === null ? '—' : r.clearance.fee.toLocaleString('en-UG')}
-                    {r.usesDefaultFee && r.clearance.fee !== null && <div className="text-[10px] text-slate-400">default</div>}
+                    {r.feeSource !== 'student' && r.clearance.fee !== null && (
+                      <div className="text-[10px] text-slate-400">{r.feeSource === 'programme' ? 'programme fee' : 'default'}</div>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-right font-inter tabular-nums text-xs">{r.clearance.paid.toLocaleString('en-UG')}</td>
+                  <td className="px-4 py-3 text-right font-inter tabular-nums text-xs whitespace-nowrap">
+                    {r.clearance.bursaryPercent ? (
+                      <>
+                        {r.clearance.bursaryPercent}%
+                        <div className="text-[10px] text-slate-400">{r.clearance.bursary.toLocaleString('en-UG')}</div>
+                      </>
+                    ) : (
+                      ''
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-right font-inter tabular-nums text-xs text-amber-700 dark:text-amber-400">
                     {r.clearance.pending ? r.clearance.pending.toLocaleString('en-UG') : ''}
                   </td>
@@ -428,7 +441,7 @@ function AccountDialog({ row, semesterName, onClose, onSaved }: { row: AdminTuit
     setError('');
     setSaving(true);
     try {
-      await api.put(`/admin/tuition/${row.studentId}`, {
+      await api.put(`/finance/tuition/${row.studentId}`, {
         fee: useDefault ? null : Number(fee.replace(/[^\d]/g, '')),
         manualClearance: manual,
         note: note.trim() || undefined,
@@ -445,7 +458,7 @@ function AccountDialog({ row, semesterName, onClose, onSaved }: { row: AdminTuit
       <form onSubmit={handleSubmit} noValidate className="space-y-3">
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={useDefault} onChange={(e) => setUseDefault(e.target.checked)} className="accent-[#9E0B1E]" />
-          Use the university default fee
+          Use the programme fee (or the university default)
         </label>
         {!useDefault && (
           <div>

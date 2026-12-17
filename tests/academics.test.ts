@@ -13,13 +13,13 @@ async function classroom() {
   const { client: student, user: studentUser } = await signedIn('student');
   expect((await student.post('/api/enrollments', { courseUnitIds: [unit.id] })).status).toBe(200);
   const { client: admin } = await signedIn('admin');
-  await admin.put(`/api/admin/tuition/${studentUser.id}`, { fee: 1_000_000, manualClearance: false });
+  await admin.put(`/api/finance/tuition/${studentUser.id}`, { fee: 1_000_000, manualClearance: false });
   return { lecturer, student, admin, unit, studentUser, semesterId };
 }
 
 async function pay(admin: Client, regNumber: string, amount: number) {
   counter += 1;
-  const res = await admin.post('/api/admin/payments', { regNumber, amount, method: 'cash', reference: `RCPT-${counter}-${amount}`, paidOn: '2026-12-01' });
+  const res = await admin.post('/api/finance/payments', { regNumber, amount, method: 'cash', reference: `RCPT-${counter}-${amount}`, paidOn: '2026-12-01' });
   expect(res.status).toBe(201);
 }
 

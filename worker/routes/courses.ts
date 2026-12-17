@@ -120,7 +120,8 @@ const zoomLink = z
 
 // ------------------------------------------------------------------ reading
 
-courses.get('/', requireRole(), async (c) => {
+// The bursar has no use for course units, so the list is closed to that role.
+courses.get('/', requireRole('student', 'lecturer', 'admin'), async (c) => {
   const viewer = signedInUser(c);
   const where: string[] = [];
   const args: unknown[] = [viewer.id];

@@ -1,9 +1,9 @@
 // Direct messages and the notification bell.
 //
 // Who can start a conversation (checked on the server):
-// - students: administrators and the lecturers of units they are registered for;
-// - lecturers: administrators, other lecturers, and students in their units;
-// - administrators: anyone.
+// - students: administrators, the bursar and the lecturers of units they are registered for;
+// - lecturers: administrators, the bursar, other lecturers, and students in their units;
+// - administrators and the bursar: anyone.
 // Anyone may reply to a message they received.
 
 import { Hono } from 'hono';
@@ -13,6 +13,7 @@ import type { AppEnv } from '../env';
 import { ApiError, nowIso, readJson } from '../lib/http';
 import { notify, pushLive } from '../lib/notify';
 import { requireRole, signedInUser } from '../lib/session';
+import { roleSql } from '../lib/users';
 
 export const messageRoutes = new Hono<AppEnv>();
 
@@ -30,7 +31,9 @@ function toContact(r: ContactRow): Contact {
       ? (r.reg_number ?? 'Student')
       : r.role === 'admin'
         ? 'Administrator'
-        : `Lecturer${r.detail ? ` · ${r.detail}` : ''}`;
+        : r.role === 'bursar'
+          ? 'Bursar'
+          : `Lecturer${r.detail ? ` · ${r.detail}` : ''}`;
   return { id: r.id, displayName: r.display_name, role: r.role, detail };
 }
 
@@ -39,19 +42,19 @@ const LECTURER_UNITS = `(SELECT group_concat(code, ', ') FROM course_units WHERE
 async function contactsFor(db: D1Database, viewer: SessionUser): Promise<Contact[]> {
   let sql: string;
   let args: unknown[];
-  if (viewer.role === 'admin') {
-    sql = `SELECT u.id, u.display_name, u.role, u.reg_number, ${LECTURER_UNITS} AS detail FROM users u
+  if (viewer.role === 'admin' || viewer.role === 'bursar') {
+    sql = `SELECT u.id, u.display_name, ${roleSql()} AS role, u.reg_number, ${LECTURER_UNITS} AS detail FROM users u
            WHERE u.status != 'disabled' AND u.id != ?`;
     args = [viewer.id];
   } else if (viewer.role === 'lecturer') {
-    sql = `SELECT u.id, u.display_name, u.role, u.reg_number, ${LECTURER_UNITS} AS detail FROM users u
+    sql = `SELECT u.id, u.display_name, ${roleSql()} AS role, u.reg_number, ${LECTURER_UNITS} AS detail FROM users u
            WHERE u.status != 'disabled' AND u.id != ? AND (
              u.role IN ('admin', 'lecturer') OR u.id IN (
                SELECT e.student_id FROM enrollments e JOIN course_units cu ON cu.id = e.course_unit_id
                WHERE cu.lecturer_id = ? AND e.status = 'enrolled'))`;
     args = [viewer.id, viewer.id];
   } else {
-    sql = `SELECT u.id, u.display_name, u.role, u.reg_number,
+    sql = `SELECT u.id, u.display_name, ${roleSql()} AS role, u.reg_number,
              (SELECT group_concat(cu.code, ', ') FROM course_units cu JOIN enrollments e ON e.course_unit_id = cu.id
               WHERE cu.lecturer_id = u.id AND e.student_id = ? AND e.status = 'enrolled') AS detail
            FROM users u
@@ -61,7 +64,7 @@ async function contactsFor(db: D1Database, viewer: SessionUser): Promise<Contact
                WHERE e.student_id = ? AND e.status = 'enrolled'))`;
     args = [viewer.id, viewer.id];
   }
-  const { results } = await db.prepare(`${sql} ORDER BY u.role, u.display_name LIMIT 2000`).bind(...args).all<ContactRow>();
+  const { results } = await db.prepare(`${sql} ORDER BY role, u.display_name LIMIT 2000`).bind(...args).all<ContactRow>();
   return results.map(toContact);
 }
 
@@ -91,7 +94,7 @@ messageRoutes.get('/messages/conversations', requireRole(), async (c) => {
               SUM(CASE WHEN recipient_id = ?1 AND read_at IS NULL THEN 1 ELSE 0 END) AS unread
        FROM mine GROUP BY other_id
      )
-     SELECT u.id, u.display_name, u.role, u.reg_number, ${LECTURER_UNITS} AS detail, l.unread,
+     SELECT u.id, u.display_name, ${roleSql()} AS role, u.reg_number, ${LECTURER_UNITS} AS detail, l.unread,
             m.id AS m_id, m.sender_id, m.recipient_id, m.body, m.created_at, m.read_at
      FROM latest l
      JOIN users u ON u.id = l.other_id

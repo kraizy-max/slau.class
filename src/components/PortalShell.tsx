@@ -13,8 +13,8 @@ export interface NavItem {
   badge?: number;
 }
 
-const ROLE_LABEL = { student: 'Student', lecturer: 'Lecturer', admin: 'University Admin' } as const;
-const AREA_LABEL = { student: 'Student Portal', lecturer: 'Lecturer Portal', admin: 'Administration' } as const;
+const ROLE_LABEL = { student: 'Student', lecturer: 'Lecturer', admin: 'University Admin', bursar: 'Bursar' } as const;
+const AREA_LABEL = { student: 'Student Portal', lecturer: 'Lecturer Portal', admin: 'Administration', bursar: 'Bursar’s Office' } as const;
 
 function initials(name: string) {
   return name

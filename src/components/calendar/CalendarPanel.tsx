@@ -50,7 +50,7 @@ export function CalendarPanel() {
   const [editing, setEditing] = useState<CalendarItem | 'new' | null>(null);
   const days = useMemo(() => monthGrid(cursor.year, cursor.month), [cursor]);
   const { data, error, reload } = useApiData<{ items: CalendarItem[] }>(`/calendar?from=${days[0]}&to=${days[41]}`);
-  const units = useApiData<{ units: CourseUnit[] }>(user.role === 'student' ? null : '/course-units');
+  const units = useApiData<{ units: CourseUnit[] }>(user.role === 'lecturer' || user.role === 'admin' ? '/course-units' : null);
   const toast = useToast();
 
   const byDay = useMemo(() => {

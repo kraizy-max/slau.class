@@ -102,6 +102,8 @@ After that, each release is `npm run db:migrate:remote` (if there are new migrat
 5. **Done:** documents on R2 (20 MB, upload progress, access checked per download), messages with live delivery, notification bell, calendar with events, missed-class emails, programme-change requests.
 6. **Done:** admin-only "Load demo data" / "Remove demo data" (Admin → Demo data). Records are tagged, loading twice creates no duplicates, and removal deletes only tagged records.
 
+7. **Done:** the bursar role: a separate sign-in and dashboard that sees fees only (overview, payments and clearance, tuition per programme, bursaries with percentage and sponsor). A bursar is created from People like any other account. A student's fee is their own fee if one is set, else their programme's fee, else the university default; a sponsor's share counts towards clearance as if paid. Finance API lives at `/api/finance` and is open to administrators and the bursar only.
+
 ## Next
 
 Under discussion: automatic attendance for online classes, so a student who joins the Zoom
