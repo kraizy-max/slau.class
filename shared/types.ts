@@ -361,6 +361,9 @@ export interface AssessmentPaper {
   assessment: StudentAssessment;
   instructions: string;
   answerText: string | null;
+  /** Changes still allowed after the first submission (two in all). */
+  editsLeft: number;
+  fileName: string | null;
 }
 
 export interface GradebookRow {
@@ -369,6 +372,7 @@ export interface GradebookRow {
   regNumber: string | null;
   submittedAt: string | null;
   answerText: string | null;
+  fileName: string | null;
   score: number | null;
   remarks: string | null;
 }

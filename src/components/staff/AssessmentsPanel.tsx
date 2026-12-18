@@ -359,6 +359,13 @@ function Gradebook({ assessment, onClose, onSaved }: { assessment: AssessmentVie
       )}
       {reading && (
         <Dialog title={`Answers · ${reading.displayName}`} onClose={() => setReading(null)} wide>
+          {reading.fileName && (
+            <p className="mb-3 text-sm">
+              <a className="font-semibold text-[#9E0B1E] underline" href={`/api/assessments/${assessment.id}/answer-file/${reading.studentId}`}>
+                Download uploaded answer sheet ({reading.fileName})
+              </a>
+            </p>
+          )}
           <pre className="whitespace-pre-wrap font-sans text-sm text-slate-800 dark:text-slate-200">{reading.answerText}</pre>
           <p className="text-[11px] text-slate-500 mt-3">Submitted {reading.submittedAt ? new Date(reading.submittedAt).toLocaleString('en-UG', { hour12: true }) : ''}</p>
         </Dialog>

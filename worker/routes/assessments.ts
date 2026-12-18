@@ -195,7 +195,7 @@ assessmentRoutes.delete('/assessments/:id', requireRole('lecturer', 'admin'), as
 assessmentRoutes.get('/assessments/:id/gradebook', requireRole('lecturer', 'admin'), async (c) => {
   const row = await staffAssessment(c, signedInUser(c), c.req.param('id'));
   const { results } = await c.env.DB.prepare(
-    `SELECT u.id, u.display_name, u.reg_number, s.submitted_at, s.answer_text, g.score, g.remarks
+    `SELECT u.id, u.display_name, u.reg_number, s.submitted_at, s.answer_text, s.file_name, g.score, g.remarks
      FROM users u
      LEFT JOIN submissions s ON s.student_id = u.id AND s.assessment_id = ?
      LEFT JOIN grades g ON g.student_id = u.id AND g.assessment_id = ?
@@ -204,13 +204,14 @@ assessmentRoutes.get('/assessments/:id/gradebook', requireRole('lecturer', 'admi
      ORDER BY u.display_name`
   )
     .bind(row.id, row.id, row.course_unit_id)
-    .all<{ id: string; display_name: string; reg_number: string | null; submitted_at: string | null; answer_text: string | null; score: number | null; remarks: string | null }>();
+    .all<{ id: string; display_name: string; reg_number: string | null; submitted_at: string | null; answer_text: string | null; file_name: string | null; score: number | null; remarks: string | null }>();
   const rows: GradebookRow[] = results.map((r) => ({
     studentId: r.id,
     displayName: r.display_name,
     regNumber: r.reg_number,
     submittedAt: r.submitted_at,
     answerText: r.answer_text,
+    fileName: r.file_name,
     score: r.score,
     remarks: r.remarks,
   }));
@@ -358,11 +359,69 @@ async function clearedPaper(db: D1Database, studentId: string, id: string) {
 assessmentRoutes.get('/assessments/:id/paper', requireRole('student'), async (c) => {
   const student = signedInUser(c);
   const { assessment, row } = await clearedPaper(c.env.DB, student.id, c.req.param('id'));
-  const submission = await c.env.DB.prepare('SELECT answer_text FROM submissions WHERE assessment_id = ? AND student_id = ?')
+  const submission = await c.env.DB.prepare('SELECT answer_text, edits, file_name FROM submissions WHERE assessment_id = ? AND student_id = ?')
     .bind(row.id, student.id)
-    .first<{ answer_text: string }>();
-  const paper: AssessmentPaper = { assessment, instructions: row.instructions, answerText: submission?.answer_text ?? null };
+    .first<{ answer_text: string; edits: number; file_name: string | null }>();
+  const paper: AssessmentPaper = {
+    assessment,
+    instructions: row.instructions,
+    answerText: submission?.answer_text ?? null,
+    editsLeft: submission ? Math.max(0, MAX_EDITS - submission.edits) : MAX_EDITS,
+    fileName: submission?.file_name ?? null,
+  };
   return c.json(paper);
+});
+
+const MAX_EDITS = 2;
+
+/** After the first submission a student may change it twice; the third change is refused. */
+async function useEdit(db: D1Database, assessmentId: string, studentId: string) {
+  const existing = await db.prepare('SELECT edits FROM submissions WHERE assessment_id = ? AND student_id = ?').bind(assessmentId, studentId).first<{ edits: number }>();
+  if (existing && existing.edits >= MAX_EDITS) {
+    throw new ApiError(400, 'You have used both chances to edit and submit again.', 'edits_used');
+  }
+  return existing;
+}
+
+/** The completed answer sheet (Word or PDF), uploaded after downloading and filling it in. */
+assessmentRoutes.put('/assessments/:id/answer-file', requireRole('student'), async (c) => {
+  const student = signedInUser(c);
+  const { assessment, row } = await clearedPaper(c.env.DB, student.id, c.req.param('id'));
+  if (!assessment.open) throw new ApiError(400, `Submissions closed after ${assessment.dueDate}.`, 'closed');
+  if (assessment.score !== null) throw new ApiError(400, 'This has already been marked, so it can no longer change.', 'graded');
+  const name = (c.req.query('name') ?? '').replace(/[^\w.\- ]/g, '_').slice(-80);
+  if (!/\.(docx?|pdf)$/i.test(name)) throw new ApiError(400, 'Upload a Word (.doc, .docx) or PDF file.', 'bad_file');
+  const limit = 10 * 1024 * 1024;
+  const bytes = await c.req.arrayBuffer();
+  if (bytes.byteLength === 0) throw new ApiError(400, 'The file is empty.', 'empty');
+  if (bytes.byteLength > limit) throw new ApiError(413, 'The limit is 10 MB per file.', 'too_large');
+  const existing = await useEdit(c.env.DB, row.id, student.id);
+  const key = `answers/${row.id}/${student.id}/${name}`;
+  await c.env.FILES.put(key, bytes, { httpMetadata: { contentType: 'application/octet-stream' } });
+  const now = nowIso();
+  await c.env.DB.prepare(
+    `INSERT INTO submissions (assessment_id, student_id, answer_text, submitted_at, updated_at, file_key, file_name)
+     VALUES (?, ?, 'Answer sheet uploaded as a file.', ?, ?, ?, ?)
+     ON CONFLICT (assessment_id, student_id) DO UPDATE SET file_key = excluded.file_key, file_name = excluded.file_name, updated_at = excluded.updated_at${existing ? ', edits = edits + 1' : ''}`
+  )
+    .bind(row.id, student.id, now, now, key, name)
+    .run();
+  await audit(c.env.DB, student.id, 'submission.file', { type: 'assessment', id: row.id });
+  return c.json({ ok: true });
+});
+
+assessmentRoutes.get('/assessments/:id/answer-file/:studentId', requireRole('lecturer', 'admin'), async (c) => {
+  const row = await staffAssessment(c, signedInUser(c), c.req.param('id'));
+  const sub = await c.env.DB.prepare('SELECT file_key, file_name FROM submissions WHERE assessment_id = ? AND student_id = ?')
+    .bind(row.id, c.req.param('studentId'))
+    .first<{ file_key: string | null; file_name: string | null }>();
+  const file = sub?.file_key ? await c.env.FILES.get(sub.file_key) : null;
+  if (!file) throw new ApiError(404, 'No file was uploaded.', 'not_found');
+  return c.body(file.body, 200, {
+    'Content-Type': 'application/octet-stream',
+    'Content-Disposition': `attachment; filename="${sub!.file_name}"`,
+    'X-Content-Type-Options': 'nosniff',
+  });
 });
 
 assessmentRoutes.put('/assessments/:id/submission', requireRole('student'), async (c) => {
@@ -372,9 +431,10 @@ assessmentRoutes.put('/assessments/:id/submission', requireRole('student'), asyn
   if (!assessment.open) throw new ApiError(400, `Submissions closed after ${assessment.dueDate}.`, 'closed');
   if (assessment.score !== null) throw new ApiError(400, 'This has already been marked, so the answers can no longer change.', 'graded');
   const now = nowIso();
+  await useEdit(c.env.DB, row.id, student.id);
   await c.env.DB.prepare(
     `INSERT INTO submissions (assessment_id, student_id, answer_text, submitted_at, updated_at) VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT (assessment_id, student_id) DO UPDATE SET answer_text = excluded.answer_text, updated_at = excluded.updated_at`
+     ON CONFLICT (assessment_id, student_id) DO UPDATE SET answer_text = excluded.answer_text, updated_at = excluded.updated_at, edits = edits + 1`
   )
     .bind(row.id, student.id, answerText, now, now)
     .run();

@@ -186,3 +186,22 @@ export async function downloadAnswerSheetPdf(params: {
   footer(doc, brand);
   doc.save(`${safeName(assessment.unitCode)}_${safeName(assessment.title)}_answers.pdf`);
 }
+
+/** A Word document (opens in Word) with the logo, the questions and room for the answers. */
+export async function downloadAnswerSheetWord(params: { user: SessionUser; assessment: StudentAssessment; instructions: string; answerText: string }) {
+  const { user, assessment, instructions, answerText } = params;
+  const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+  const logo = await logoData();
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Answer sheet</title></head><body style="font-family:Calibri,Arial,sans-serif">
+${logo ? `<img src="${logo}" width="320" height="54" alt="St. Lawrence University">` : '<h2>St. Lawrence University</h2>'}
+<h2>${esc(assessment.unitCode)}: ${esc(assessment.title)}</h2>
+<p><b>${esc(user.displayName)}</b> · ${esc(user.regNumber ?? '')} · Due ${esc(assessment.dueDate)} · Out of ${assessment.maxScore}</p>
+<hr><h3>Questions</h3><p>${esc(instructions || 'Follow your lecturer’s instructions.')}</p>
+<h3>Your answers</h3><p>${esc(answerText) || '(Type your answers here.)'}</p></body></html>`;
+  const url = URL.createObjectURL(new Blob(['\ufeff', html], { type: 'application/msword' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${safeName(user.regNumber ?? user.displayName)}_${safeName(assessment.title)}.doc`;
+  a.click();
+  URL.revokeObjectURL(url);
+}

@@ -6,7 +6,7 @@ import type { AssessmentPaper, AttendanceRecordView, MissedClassSummary, Student
 import { useSignedIn } from '../../context/SessionContext';
 import { useToast } from '../../context/ToastContext';
 import { api, errorMessage } from '../../lib/api';
-import { downloadAnswerSheetPdf, downloadResultsPdf } from '../../lib/pdf';
+import { downloadAnswerSheetPdf, downloadAnswerSheetWord, downloadResultsPdf } from '../../lib/pdf';
 import { useApiData } from '../../lib/useApiData';
 import { AttendanceHeatMap, overallRate, WeeklyAttendanceChart } from '../charts/AttendanceCharts';
 import { Collapsible, Dialog, FormError, inputClass, primaryButton, secondaryButton } from '../ui';
@@ -220,6 +220,27 @@ function AnswerSheet({ assessment, onClose, onSubmitted }: { assessment: Student
     }
   };
 
+  const [uploading, setUploading] = useState(false);
+  async function sendFile(file: File) {
+    setError('');
+    setUploading(true);
+    try {
+      const res = await fetch(`/api/assessments/${assessment.id}/answer-file?name=${encodeURIComponent(file.name)}`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: file,
+      });
+      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `Upload failed (${res.status}).`);
+      toast({ title: 'Answer sheet uploaded', message: file.name, tone: 'success' });
+      onSubmitted();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Upload failed.');
+      setUploading(false);
+    }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError('');
@@ -288,12 +309,43 @@ function AnswerSheet({ assessment, onClose, onSubmitted }: { assessment: Student
                 <Download className="w-4 h-4" /> Download answer sheet (PDF)
               </button>
             )}
+ {assessment.allowDownload && (
+              <button
+                type="button"
+                onClick={() => void downloadAnswerSheetWord({ user, assessment, instructions: paper.data!.instructions, answerText: text })}
+                className={secondaryButton}
+              >
+                <Download className="w-4 h-4" /> Download answer sheet (Word)
+              </button>
+            )}
             {editable && (
-              <button type="submit" disabled={saving || !text.trim()} className={primaryButton}>
+              <button type="submit" disabled={saving || !text.trim() || (!!paper.data.answerText && paper.data.editsLeft === 0)} className={primaryButton}>
                 {saving ? 'Submitting…' : paper.data.answerText ? 'Update answers' : 'Submit answers'}
               </button>
             )}
           </div>
+          {editable && (
+            <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-3 text-xs text-slate-600 dark:text-slate-300 space-y-2">
+              <p className="font-semibold">Finished the downloaded answer sheet? Upload it here (Word or PDF, up to 10 MB).</p>
+              {paper.data.fileName && <p>Uploaded: {paper.data.fileName}</p>}
+              <input
+                type="file"
+                accept=".doc,.docx,.pdf"
+                disabled={uploading || (!!(paper.data.answerText || paper.data.fileName) && paper.data.editsLeft === 0)}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) void sendFile(file);
+                }}
+              />
+              {uploading && <p>Uploading…</p>}
+            </div>
+          )}
+          {editable && (paper.data.answerText || paper.data.fileName) && (
+            <p className="text-xs text-slate-500">
+              {paper.data.editsLeft > 0 ? `You can edit and submit again ${paper.data.editsLeft} more time${paper.data.editsLeft === 1 ? '' : 's'}.` : 'You have used both chances to edit and submit again.'}
+            </p>
+          )}
           {!editable && (
             <p className="text-xs text-slate-500">{assessment.score !== null ? 'This has been marked.' : `Submissions closed after ${assessment.dueDate}.`}</p>
           )}

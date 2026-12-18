@@ -1,0 +1,3 @@
+ALTER TABLE submissions ADD COLUMN edits INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE submissions ADD COLUMN file_key TEXT;
+ALTER TABLE submissions ADD COLUMN file_name TEXT;
