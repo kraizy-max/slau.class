@@ -1,5 +1,5 @@
-import { X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { ChevronDown, X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 
 // Shared form styling, matching the prototype's inputs and crimson buttons.
 export const inputClass =
@@ -51,5 +51,51 @@ export function FormError({ message }: { message: string }) {
     <p role="alert" className="text-xs text-red-700 dark:text-red-300">
       {message}
     </p>
+  );
+}
+
+/**
+ * A panel that shows only its title until it is clicked. Used to keep long pages
+ * calm: the content is not drawn at all while the panel is closed.
+ */
+export function Collapsible({
+  title,
+  hint,
+  count,
+  defaultOpen = false,
+  children,
+}: {
+  title: string;
+  /** A short line under the title that is always visible, e.g. "Last 12 weeks". */
+  hint?: string;
+  /** Shown as a small badge next to the title. */
+  count?: number;
+  defaultOpen?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E0B1E] dark:focus-visible:ring-rose-400"
+      >
+        <span className="min-w-0">
+          <span className="flex items-center gap-2">
+            <span className="text-sm font-semibold text-slate-900 dark:text-white">{title}</span>
+            {count !== undefined && (
+              <span className="px-1.5 py-0.5 rounded-full text-[11px] font-inter tabular-nums bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                {count}
+              </span>
+            )}
+          </span>
+          {hint && <span className="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">{hint}</span>}
+        </span>
+        <ChevronDown className={`w-4 h-4 shrink-0 text-slate-400 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && <div className="px-4 pb-4 pt-1 border-t border-slate-100 dark:border-slate-800">{children}</div>}
+    </div>
   );
 }

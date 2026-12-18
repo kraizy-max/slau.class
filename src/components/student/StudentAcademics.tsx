@@ -9,7 +9,7 @@ import { api, errorMessage } from '../../lib/api';
 import { downloadAnswerSheetPdf, downloadResultsPdf } from '../../lib/pdf';
 import { useApiData } from '../../lib/useApiData';
 import { AttendanceHeatMap, overallRate, WeeklyAttendanceChart } from '../charts/AttendanceCharts';
-import { Dialog, FormError, inputClass, primaryButton, secondaryButton } from '../ui';
+import { Collapsible, Dialog, FormError, inputClass, primaryButton, secondaryButton } from '../ui';
 
 const STATUS_COLOUR = {
   present: 'text-emerald-700 dark:text-emerald-400',
@@ -32,16 +32,20 @@ export function StudentAttendance() {
   if (error) return <p className="text-sm text-red-700 dark:text-red-300">{error}</p>;
 
   return (
-    <section className="space-y-4">
-      <div className="grid grid-cols-3 gap-4">
+    <section className="space-y-3">
+      <div>
+        <h2 className="text-base font-semibold text-slate-900 dark:text-white">Your attendance</h2>
+        <p className="text-xs text-slate-500 dark:text-slate-400">Open a section below to see the detail.</p>
+      </div>
+      <div className="grid grid-cols-3 gap-3">
         {[
           { label: 'Attendance', value: rate === null ? '—' : `${rate}%`, tone: rate !== null && rate < 50 ? 'text-rose-600' : 'text-slate-900 dark:text-white' },
           { label: 'Classes recorded', value: String(records.length), tone: 'text-slate-900 dark:text-white' },
           { label: 'Absences', value: String(absences), tone: absences ? 'text-rose-600' : 'text-slate-900 dark:text-white' },
         ].map((t) => (
-          <div key={t.label} className={panel}>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{t.label}</div>
-            <div className={`text-2xl font-bold font-inter tabular-nums mt-1 ${t.tone}`}>{t.value}</div>
+          <div key={t.label} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3">
+            <div className="text-xs text-slate-500 dark:text-slate-400">{t.label}</div>
+            <div className={`text-xl font-bold font-inter tabular-nums mt-0.5 ${t.tone}`}>{t.value}</div>
           </div>
         ))}
       </div>
@@ -51,20 +55,21 @@ export function StudentAttendance() {
         </p>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className={panel}>
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">Weekly attendance</h3>
-          <WeeklyAttendanceChart records={records} />
+      <Collapsible title="Weekly attendance" hint="Bars per teaching week and a heat map by day">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-3">
+          <div>
+            <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">By week</h3>
+            <WeeklyAttendanceChart records={records} />
+          </div>
+          <div>
+            <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">Heat map</h3>
+            <AttendanceHeatMap records={records} />
+          </div>
         </div>
-        <div className={panel}>
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">Attendance heat map</h3>
-          <AttendanceHeatMap records={records} />
-        </div>
-      </div>
+      </Collapsible>
 
       {(data?.missed.length ?? 0) > 0 && (
-        <div className={panel}>
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-2">Missed-class summaries</h3>
+        <Collapsible title="Missed-class summaries" count={data!.missed.length} hint="What you missed, so you can catch up">
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {data!.missed.slice(0, 5).map((m) => (
               <li key={m.id} className="py-2.5 flex items-center justify-between gap-3">
@@ -77,13 +82,12 @@ export function StudentAttendance() {
               </li>
             ))}
           </ul>
-        </div>
+        </Collapsible>
       )}
 
       {records.length > 0 && (
-        <div className={panel}>
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-2">Attendance history</h3>
-          <div className="overflow-x-auto">
+        <Collapsible title="Attendance history" count={records.length} hint="Every class, with how it was recorded">
+          <div className="overflow-x-auto pt-2">
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-left text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
@@ -115,7 +119,7 @@ export function StudentAttendance() {
               {showAll ? 'Show fewer' : `Show all ${records.length}`}
             </button>
           )}
-        </div>
+        </Collapsible>
       )}
 
       {openSummary && (

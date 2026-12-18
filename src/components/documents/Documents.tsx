@@ -1,4 +1,4 @@
-import { Download, ExternalLink, Eye, EyeOff, FileText, Link2, Trash2, UploadCloud } from 'lucide-react';
+import { ChevronDown, Download, ExternalLink, Eye, EyeOff, FileText, Link2, Trash2, UploadCloud } from 'lucide-react';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import type { MaterialCategory, MaterialView } from '../../../shared/types';
 import { useSignedIn } from '../../context/SessionContext';
@@ -270,25 +270,36 @@ export function DocumentRepository() {
 
 /** The few most recent documents for one unit, for its module card. */
 export function UnitDocumentsList({ materials, onOpenAll }: { materials: MaterialView[]; onOpenAll: () => void }) {
+  const [open, setOpen] = useState(false);
   if (!materials.length) return null;
   return (
     <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-      <div className="flex items-center justify-between mb-1">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Documents</span>
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+        >
+          <ChevronDown className={`w-3.5 h-3.5 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
+          Documents ({materials.length})
+        </button>
         <button type="button" onClick={onOpenAll} className="text-[11px] font-semibold text-[#9E0B1E] dark:text-rose-400 hover:underline">All</button>
       </div>
-      <ul className="space-y-1">
-        {materials.slice(0, 3).map((m) => (
-          <li key={m.id} className="flex items-center justify-between gap-2 text-xs">
-            <span className="truncate">{m.title}</span>
-            {m.hasFile ? (
-              <a href={`/api/materials/${m.id}/download`} target="_blank" rel="noopener" className="shrink-0 text-[#9E0B1E] dark:text-rose-400 hover:underline">Open</a>
-            ) : m.linkUrl ? (
-              <a href={m.linkUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 text-[#9E0B1E] dark:text-rose-400 hover:underline">Link</a>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+      {open && (
+        <ul className="space-y-1 mt-1.5">
+          {materials.slice(0, 3).map((m) => (
+            <li key={m.id} className="flex items-center justify-between gap-2 text-xs">
+              <span className="truncate">{m.title}</span>
+              {m.hasFile ? (
+                <a href={`/api/materials/${m.id}/download`} target="_blank" rel="noopener" className="shrink-0 text-[#9E0B1E] dark:text-rose-400 hover:underline">Open</a>
+              ) : m.linkUrl ? (
+                <a href={m.linkUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 text-[#9E0B1E] dark:text-rose-400 hover:underline">Link</a>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

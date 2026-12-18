@@ -1,14 +1,15 @@
 import { to12h } from '../../../shared/time';
 import { BookOpen, CheckCircle2, ChevronDown, ChevronRight, Lock, MessageSquare, Plus, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { findProgramme } from '../../../shared/programmes';
-import { semesterAcceptsChanges } from '../../../shared/schedule';
+import { lectureStatus, semesterAcceptsChanges } from '../../../shared/schedule';
 import type { CourseUnit, MaterialView, Semester } from '../../../shared/types';
 import { useSignedIn } from '../../context/SessionContext';
 import { useToast } from '../../context/ToastContext';
 import { api, errorMessage } from '../../lib/api';
 import { useApiData } from '../../lib/useApiData';
 import { UnitDocumentsList } from '../documents/Documents';
+import { Collapsible } from '../ui';
 import { ModuleCard } from './ModuleCard';
 
 const STATUS_LABEL: Record<Semester['status'], string> = {
@@ -34,37 +35,44 @@ export function StudentOverview({ onOpenModules, onOpenDocuments }: { onOpenModu
   );
   const credits = thisSemester.reduce((sum, u) => sum + u.credits, 0);
 
+  // Lectures that are still to come (or on now) are cards; ended ones tuck away in a dropdown.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const { upcoming, ended } = useMemo(() => {
+    const isEnded = (u: CourseUnit) => lectureStatus(u.scheduleDay, u.startTime, u.endTime, now).label === 'Expired';
+    return { upcoming: thisSemester.filter((u) => !isEnded(u)), ended: thisSemester.filter(isEnded) };
+  }, [thisSemester, now]);
+
   return (
-    <div className="space-y-6">
-      <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-        <div className="bg-slau-gradient text-white px-6 py-5">
-          <div className="text-[11px] font-semibold uppercase tracking-widest text-amber-200">{settings.activeSemester}</div>
-          <h1 className="text-xl sm:text-2xl font-bold mt-1">Welcome, {user.displayName}</h1>
-          <div className="text-sm text-white/85 mt-1">
+    <div className="space-y-5">
+      <div className="rounded-2xl overflow-hidden bg-slau-gradient text-white px-5 py-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <div className="text-xs text-amber-200 font-medium">{settings.activeSemester}</div>
+          <h1 className="text-lg sm:text-xl font-bold mt-0.5">Welcome, {user.displayName}</h1>
+          <div className="text-xs text-white/85 mt-0.5">
             <span className="font-inter">{user.regNumber}</span> · {programme?.name ?? '—'}
             {user.yearOfStudy ? ` · ${user.yearOfStudy}` : ''}
           </div>
         </div>
-        <div className="grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-800">
-          <div className="px-6 py-4">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Modules registered</div>
-            <div className="text-2xl font-bold font-inter tabular-nums text-slate-900 dark:text-white">{thisSemester.length}</div>
+        <div className="flex gap-2">
+          <div className="rounded-xl bg-white/15 px-3.5 py-2 text-center min-w-[84px]">
+            <div className="text-lg font-bold font-inter tabular-nums leading-none">{thisSemester.length}</div>
+            <div className="text-[11px] text-white/85 mt-1">Modules</div>
           </div>
-          <div className="px-6 py-4">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Credit units</div>
-            <div className="text-2xl font-bold font-inter tabular-nums text-slate-900 dark:text-white">{credits}</div>
+          <div className="rounded-xl bg-white/15 px-3.5 py-2 text-center min-w-[84px]">
+            <div className="text-lg font-bold font-inter tabular-nums leading-none">{credits}</div>
+            <div className="text-[11px] text-white/85 mt-1">Credit units</div>
           </div>
         </div>
       </div>
 
       <section>
-        <div className="flex flex-wrap items-end justify-between gap-2 mb-3">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-white">This week’s lectures</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Cards switch between Locked, Join Zoom and Expired on the scheduled lecture hours (Kampala time).
-            </p>
-          </div>
+        <div className="mb-2.5">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-white">This week’s lectures</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Join Zoom unlocks at the scheduled time (Kampala time).</p>
         </div>
         {error && <p className="text-sm text-red-700 dark:text-red-300">{error}</p>}
         {loading && !data ? (
@@ -82,19 +90,36 @@ export function StudentOverview({ onOpenModules, onOpenDocuments }: { onOpenModu
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {thisSemester.map((unit) => (
-              <ModuleCard
-                key={unit.id}
-                unit={unit}
-                footer={
-                  <UnitDocumentsList
-                    materials={(materials.data?.materials ?? []).filter((m) => m.courseUnitId === unit.id)}
-                    onOpenAll={onOpenDocuments}
+          <div className="space-y-3">
+            {upcoming.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                {upcoming.map((unit) => (
+                  <ModuleCard
+                    key={unit.id}
+                    unit={unit}
+                    footer={
+                      <UnitDocumentsList
+                        materials={(materials.data?.materials ?? []).filter((m) => m.courseUnitId === unit.id)}
+                        onOpenAll={onOpenDocuments}
+                      />
+                    }
                   />
-                }
-              />
-            ))}
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-slate-500 dark:text-slate-400 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 px-4 py-5 text-center">
+                No more lectures this week.
+              </p>
+            )}
+            {ended.length > 0 && (
+              <Collapsible title="Ended this week" count={ended.length} hint="Lectures that have already taken place">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+                  {ended.map((unit) => (
+                    <ModuleCard key={unit.id} unit={unit} compact />
+                  ))}
+                </div>
+              </Collapsible>
+            )}
           </div>
         )}
       </section>
