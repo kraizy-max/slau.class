@@ -16,6 +16,20 @@ const STATUS_STYLE = {
   invited: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
   disabled: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
 } as const;
+const ROLE_BADGE: Record<Role, string> = {
+  student: 'bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:ring-sky-900',
+  lecturer: 'bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:ring-violet-900',
+  admin: 'bg-rose-50 text-[#9E0B1E] ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900',
+  bursar: 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900',
+};
+const ROLE_TABS: Array<{ value: '' | Role; label: string }> = [
+  { value: '', label: 'Everyone' },
+  { value: 'student', label: 'Students' },
+  { value: 'lecturer', label: 'Lecturers' },
+  { value: 'bursar', label: 'Bursars' },
+  { value: 'admin', label: 'Admins' },
+];
+const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');
 const STATUS_LABEL = { active: 'Active', invited: 'Invited', disabled: 'Disabled' } as const;
 
 const input = inputClass;
@@ -39,6 +53,7 @@ export function UsersPanel() {
   const [editing, setEditing] = useState<AdminUserRow | null>(null);
   const [credentials, setCredentials] = useState<CredentialsToShow | null>(null);
 
+  const [counts, setCounts] = useState<Record<string, number>>({});
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -47,6 +62,11 @@ export function UsersPanel() {
       if (query.trim()) params.set('q', query.trim());
       const res = await api.get<{ users: AdminUserRow[] }>(`/admin/users?${params}`);
       setUsers(res.users);
+      if (!roleFilter && !query.trim()) {
+        const next: Record<string, number> = { '': res.users.length };
+        for (const u of res.users) next[u.role] = (next[u.role] ?? 0) + 1;
+        setCounts(next);
+      }
     } catch (err) {
       toast({ title: 'Could not load people', message: errorMessage(err), tone: 'warning' });
     } finally {
@@ -79,43 +99,65 @@ export function UsersPanel() {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">People &amp; roles</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Add students, lecturers and administrators. New accounts start with the default password, which each person must change at first sign-in.
-          </p>
+      <div className="rounded-3xl bg-gradient-to-br from-[#9E0B1E] via-[#7F0918] to-[#4A050F] text-white p-5 sm:p-6 shadow-lg shadow-rose-900/10">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight">People &amp; roles</h2>
+            <p className="text-xs sm:text-sm text-rose-100/90 mt-1 max-w-xl">
+              Add students, lecturers, bursars and administrators. New accounts start with the default password, which each person changes at first sign-in.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold rounded-xl bg-white text-[#9E0B1E] hover:bg-rose-50 shadow-sm transition"
+          >
+            <UserPlus className="w-4 h-4" /> Add person
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold rounded-xl bg-[#9E0B1E] hover:bg-[#7F0918] text-white"
-        >
-          <UserPlus className="w-4 h-4" /> Add person
-        </button>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5">
+          {ROLE_TABS.slice(1).map((t) => (
+            <div key={t.value} className="rounded-2xl bg-white/10 backdrop-blur px-4 py-3 ring-1 ring-white/15">
+              <div className="text-2xl font-bold tabular-nums">{counts[t.value] ?? '–'}</div>
+              <div className="text-[11px] uppercase tracking-wider text-rose-100/80">{t.label}</div>
+            </div>
+          ))}
+        </div>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search name, email or registration number"
             aria-label="Search people"
-            className={`${input} pl-9`}
+            className={`${input} pl-10 rounded-full`}
           />
         </div>
-        <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value as '' | Role)} aria-label="Filter by role" className={`${input} w-auto`}>
-          <option value="">Everyone</option>
-          <option value="student">Students</option>
-          <option value="lecturer">Lecturers</option>
-          <option value="admin">Administrators</option>
-          <option value="bursar">Bursars</option>
-        </select>
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter by role">
+          {ROLE_TABS.map((t) => (
+            <button
+              key={t.value}
+              type="button"
+              role="tab"
+              aria-selected={roleFilter === t.value}
+              onClick={() => setRoleFilter(t.value)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${
+                roleFilter === t.value
+                  ? 'bg-[#9E0B1E] text-white shadow-sm'
+                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-slate-700 hover:ring-[#9E0B1E]/40'
+              }`}
+            >
+              {t.label}
+              {counts[t.value] !== undefined && <span className="ml-1.5 opacity-70 tabular-nums">{counts[t.value]}</span>}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-x-auto">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-x-auto shadow-sm">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
@@ -142,9 +184,14 @@ export function UsersPanel() {
               </tr>
             ) : (
               users.map((u) => (
-                <tr key={u.id} className="align-top">
+                <tr key={u.id} className="align-middle hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
                   <td className="px-4 py-3">
-                    <div className="font-medium text-slate-900 dark:text-white">
+                    <div className="flex items-center gap-3">
+                    <span className="w-10 h-10 shrink-0 rounded-full bg-gradient-to-br from-[#9E0B1E] to-[#5C0712] text-white text-xs font-bold flex items-center justify-center shadow-sm">
+                      {initialsOf(u.displayName)}
+                    </span>
+                    <div>
+                    <div className="font-semibold text-slate-900 dark:text-white">
                       {u.displayName}
                       {u.id === me.id && <span className="ml-1.5 text-[10px] text-slate-400">(you)</span>}
                     </div>
@@ -154,6 +201,8 @@ export function UsersPanel() {
                         {u.yearOfStudy ? ` · ${u.yearOfStudy}` : ''}
                       </div>
                     )}
+                    </div>
+                    </div>
                   </td>
                   <td className="px-4 py-3 font-inter text-xs text-slate-700 dark:text-slate-300">
                     <div>{u.regNumber ?? u.email}</div>
@@ -162,7 +211,7 @@ export function UsersPanel() {
                       {[u.hasPassword && 'password', u.googleLinked && 'Google'].filter(Boolean).join(' · ') || 'no sign-in yet'}
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-xs">{ROLE_LABEL[u.role]}</td>
+                  <td className="px-4 py-3"><span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold ring-1 ${ROLE_BADGE[u.role]}`}>{ROLE_LABEL[u.role]}</span></td>
                   <td className="px-4 py-3 text-xs font-inter">{u.role === 'lecturer' ? u.units.join(', ') || '—' : ''}</td>
                   <td className="px-4 py-3">
                     {u.status === 'active' && u.mustChangePassword ? (
