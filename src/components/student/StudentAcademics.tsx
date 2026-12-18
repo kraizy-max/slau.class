@@ -1,6 +1,6 @@
-import { AlertCircle, CheckCircle2, Clock, Download, FileText, Lock, Mail, ShieldAlert } from 'lucide-react';
-import { useMemo, useState, type ClipboardEvent, type FormEvent } from 'react';
-import { ASSESSMENT_TYPE_LABEL, ATTENDANCE_LABEL, SOURCE_LABEL } from '../../../shared/academics';
+import { AlertCircle, CheckCircle2, Clock, Download, FileText, Lock, Mail, ShieldAlert, Upload } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent } from 'react';
+import { ASSESSMENT_TYPE_LABEL, ATTENDANCE_LABEL, MAX_SUBMISSION_EDITS, SOURCE_LABEL } from '../../../shared/academics';
 import { findProgramme } from '../../../shared/programmes';
 import type { AssessmentPaper, AttendanceRecordView, MissedClassSummary, StudentAssessment, StudentUnitResult } from '../../../shared/types';
 import { useSignedIn } from '../../context/SessionContext';
@@ -210,8 +210,20 @@ function AnswerSheet({ assessment, onClose, onSubmitted }: { assessment: Student
   const [answer, setAnswer] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const answerRef = useRef<HTMLTextAreaElement>(null);
   const text = answer ?? paper.data?.answerText ?? '';
   const editable = assessment.open && assessment.score === null;
+  const loaded = Boolean(paper.data);
+
+  // Opening an assessment starts at the answer box: scrolled into view and ready to type.
+  useEffect(() => {
+    if (!loaded || !editable) return;
+    const box = answerRef.current;
+    if (!box) return;
+    box.scrollIntoView({ block: 'center' });
+    box.focus({ preventScroll: true });
+  }, [loaded, editable]);
 
   const blockClipboard = (e: ClipboardEvent) => {
     if (!assessment.allowCopyPaste) {
@@ -220,9 +232,13 @@ function AnswerSheet({ assessment, onClose, onSubmitted }: { assessment: Student
     }
   };
 
-  const [uploading, setUploading] = useState(false);
+  const submitted = paper.data?.submitted ?? false;
+  const editsLeft = paper.data?.editsLeft ?? MAX_SUBMISSION_EDITS;
+  const locked = submitted && editsLeft === 0;
+
   async function sendFile(file: File) {
     setError('');
+    if (submitted && editsLeft === 1 && !window.confirm('This is your last chance to change your submission. Upload this file?')) return;
     setUploading(true);
     try {
       const res = await fetch(`/api/assessments/${assessment.id}/answer-file?name=${encodeURIComponent(file.name)}`, {
@@ -244,10 +260,11 @@ function AnswerSheet({ assessment, onClose, onSubmitted }: { assessment: Student
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError('');
+    if (submitted && editsLeft === 1 && !window.confirm('This is your last chance to change your submission. Submit these answers?')) return;
     setSaving(true);
     try {
       await api.put(`/assessments/${assessment.id}/submission`, { answerText: text });
-      toast({ title: 'Answers submitted', message: `${assessment.unitCode}: ${assessment.title}`, tone: 'success' });
+      toast({ title: submitted ? 'Answers updated' : 'Answers submitted', message: `${assessment.unitCode}: ${assessment.title}`, tone: 'success' });
       onSubmitted();
       onClose();
     } catch (err) {
@@ -255,6 +272,15 @@ function AnswerSheet({ assessment, onClose, onSubmitted }: { assessment: Student
       setSaving(false);
     }
   }
+
+  const sheetParams = () => ({
+    brand: settings.brandName,
+    semester: settings.activeSemester,
+    user,
+    assessment,
+    instructions: paper.data!.instructions,
+    answerText: text,
+  });
 
   return (
     <Dialog title={`${assessment.unitCode}: ${assessment.title}`} onClose={onClose} wide>
@@ -264,88 +290,96 @@ function AnswerSheet({ assessment, onClose, onSubmitted }: { assessment: Student
         <p className="text-sm text-slate-500">Loading…</p>
       ) : (
         <form onSubmit={submit} className="space-y-4">
-          <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Questions</h3>
+          <details className="group rounded-xl border border-slate-200 dark:border-slate-800">
+            <summary className="cursor-pointer select-none px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Questions <span className="normal-case font-normal tracking-normal">(tap to show or hide)</span>
+            </summary>
             <div
               onCopy={blockClipboard}
               onCut={blockClipboard}
-              className={`whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 max-h-64 overflow-y-auto ${assessment.allowCopyPaste ? '' : 'select-none'}`}
+              className={`whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800 rounded-b-xl p-4 max-h-56 overflow-y-auto ${assessment.allowCopyPaste ? '' : 'select-none'}`}
             >
               {paper.data.instructions || 'No written questions were attached. Follow your lecturer’s instructions.'}
             </div>
-          </div>
+          </details>
+
           <div>
-            <label htmlFor="answer" className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Your answers</label>
+            <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1">
+              <label htmlFor="answer" className="block text-xs font-semibold uppercase tracking-wider text-slate-500">Your answers</label>
+              <span className="text-[11px] text-slate-500">{assessment.allowCopyPaste ? 'Type your answers, or paste them in (allowed by your lecturer).' : 'Type your answers here. Pasting is turned off by your lecturer.'}</span>
+            </div>
             <textarea
               id="answer"
-              rows={10}
+              ref={answerRef}
+              rows={14}
               value={text}
-              readOnly={!editable}
+              readOnly={!editable || locked}
+              placeholder={editable ? 'Start typing your answers here…' : ''}
               onChange={(e) => setAnswer(e.target.value)}
               onPaste={blockClipboard}
               onCopy={blockClipboard}
               onCut={blockClipboard}
-              className={inputClass}
+              className={`${inputClass} min-h-60`}
             />
-            {!assessment.allowCopyPaste && <p className="text-[11px] text-slate-500 mt-1">Copy and paste is disabled by your lecturer.</p>}
           </div>
+
           <FormError message={error} />
-          <div className="flex flex-wrap justify-end gap-2">
-            {assessment.allowDownload && (
-              <button
-                type="button"
-                onClick={() =>
-                  void downloadAnswerSheetPdf({
-                    brand: settings.brandName,
-                    semester: settings.activeSemester,
-                    user,
-                    assessment,
-                    instructions: paper.data!.instructions,
-                    answerText: text,
-                  })
-                }
-                className={secondaryButton}
-              >
-                <Download className="w-4 h-4" /> Download answer sheet (PDF)
-              </button>
-            )}
- {assessment.allowDownload && (
-              <button
-                type="button"
-                onClick={() => void downloadAnswerSheetWord({ user, assessment, instructions: paper.data!.instructions, answerText: text })}
-                className={secondaryButton}
-              >
-                <Download className="w-4 h-4" /> Download answer sheet (Word)
-              </button>
-            )}
-            {editable && (
-              <button type="submit" disabled={saving || !text.trim() || (!!paper.data.answerText && paper.data.editsLeft === 0)} className={primaryButton}>
-                {saving ? 'Submitting…' : paper.data.answerText ? 'Update answers' : 'Submit answers'}
-              </button>
-            )}
-          </div>
+
           {editable && (
-            <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-3 text-xs text-slate-600 dark:text-slate-300 space-y-2">
-              <p className="font-semibold">Finished the downloaded answer sheet? Upload it here (Word or PDF, up to 10 MB).</p>
-              {paper.data.fileName && <p>Uploaded: {paper.data.fileName}</p>}
-              <input
-                type="file"
-                accept=".doc,.docx,.pdf"
-                disabled={uploading || (!!(paper.data.answerText || paper.data.fileName) && paper.data.editsLeft === 0)}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = '';
-                  if (file) void sendFile(file);
-                }}
-              />
-              {uploading && <p>Uploading…</p>}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-slate-500">
+                {!submitted
+                  ? `After you submit you can edit and submit again ${MAX_SUBMISSION_EDITS} more times, until ${assessment.dueDate}.`
+                  : editsLeft > 0
+                    ? `Submitted. You can edit and submit again ${editsLeft} more time${editsLeft === 1 ? '' : 's'}.`
+                    : 'You have used both chances to edit and submit again.'}
+              </p>
+              <button type="submit" disabled={saving || !text.trim() || locked} className={primaryButton}>
+                {saving ? 'Submitting…' : submitted ? 'Update answers' : 'Submit answers'}
+              </button>
             </div>
           )}
-          {editable && (paper.data.answerText || paper.data.fileName) && (
-            <p className="text-xs text-slate-500">
-              {paper.data.editsLeft > 0 ? `You can edit and submit again ${paper.data.editsLeft} more time${paper.data.editsLeft === 1 ? '' : 's'}.` : 'You have used both chances to edit and submit again.'}
-            </p>
+
+          {assessment.allowDownload && (
+            <section aria-labelledby="sheet-steps" className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+              <h3 id="sheet-steps" className="text-sm font-semibold text-slate-900 dark:text-white">Prefer to write offline? Use the answer sheet</h3>
+              <ol className="text-xs text-slate-600 dark:text-slate-300 space-y-1 list-decimal pl-4">
+                <li>Download the answer sheet below. The PDF has a box you can type in; the Word file is ready to edit.</li>
+                <li>Type your answers{assessment.allowCopyPaste ? ' (pasting is allowed)' : ' (pasting is turned off by your lecturer)'} and save the file.</li>
+                <li>Upload the completed file in the box below. This is where answer sheets are submitted.</li>
+              </ol>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => void downloadAnswerSheetPdf(sheetParams())} className={secondaryButton}>
+                  <Download className="w-4 h-4" /> Download answer sheet (PDF)
+                </button>
+                <button type="button" onClick={() => void downloadAnswerSheetWord({ user, assessment, instructions: paper.data!.instructions, answerText: text })} className={secondaryButton}>
+                  <Download className="w-4 h-4" /> Download answer sheet (Word)
+                </button>
+              </div>
+              {editable && (
+                <div className="rounded-xl border-2 border-dashed border-[#9E0B1E]/40 bg-rose-50/40 dark:bg-rose-950/20 p-4 text-xs text-slate-700 dark:text-slate-200 space-y-2">
+                  <p className="flex items-center gap-1.5 font-semibold text-[#9E0B1E] dark:text-rose-300">
+                    <Upload className="w-4 h-4" /> Submit your completed answer sheet here
+                  </p>
+                  <p>Word (.doc, .docx) or PDF, up to 10 MB.</p>
+                  {paper.data.fileName && <p>Last uploaded: <span className="font-semibold">{paper.data.fileName}</span></p>}
+                  <input
+                    type="file"
+                    aria-label="Upload your completed answer sheet"
+                    accept=".doc,.docx,.pdf"
+                    disabled={uploading || locked}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (file) void sendFile(file);
+                    }}
+                  />
+                  {uploading && <p>Uploading…</p>}
+                </div>
+              )}
+            </section>
           )}
+
           {!editable && (
             <p className="text-xs text-slate-500">{assessment.score !== null ? 'This has been marked.' : `Submissions closed after ${assessment.dueDate}.`}</p>
           )}

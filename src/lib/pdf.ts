@@ -13,6 +13,17 @@ async function newDoc() {
 
 type Doc = Awaited<ReturnType<typeof newDoc>>;
 
+/** The parts of a jsPDF form field that the answer sheet sets. */
+interface FormField {
+  fieldName: string;
+  multiline: boolean;
+  fontSize: number;
+  maxFontSize: number;
+  value: string;
+  defaultValue: string;
+  Rect: number[];
+}
+
 async function logoData(): Promise<string | null> {
   try {
     const res = await fetch('/slau-logo.png');
@@ -182,7 +193,44 @@ export async function downloadAnswerSheetPdf(params: {
     y += 12;
   };
   block('Questions', params.instructions);
-  block('Answers', params.answerText);
+
+  // The answers are a real form field, so the student can click into the PDF and type
+  // (or paste, where the lecturer allows it) and then save the file and upload it.
+  y = ensureSpace(doc, y, 200);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Answers', MARGIN, y);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text(
+    assessment.allowCopyPaste ? 'Click the box and type, or paste your answers. Save the file, then upload it in the portal.' : 'Click the box and type your answers (pasting is not allowed for this assessment). Save the file, then upload it in the portal.',
+    MARGIN,
+    y + 12
+  );
+  y += 20;
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const { jsPDF } = await import('jspdf');
+  const TextField = (jsPDF as unknown as { AcroForm?: { TextField?: new () => FormField } }).AcroForm?.TextField;
+  if (!TextField) {
+    // Very unlikely: fall back to a plain page with ruled space for handwriting.
+    doc.setDrawColor(203, 213, 225);
+    doc.rect(MARGIN, y, textWidth, Math.max(180, pageHeight - y - 60));
+    footer(doc, brand);
+    doc.save(`${safeName(assessment.unitCode)}_${safeName(assessment.title)}_answers.pdf`);
+    return;
+  }
+  const field = new TextField();
+  field.fieldName = 'answers';
+  field.multiline = true;
+  field.maxFontSize = 11;
+  field.fontSize = 11;
+  field.value = params.answerText;
+  field.defaultValue = params.answerText;
+  field.Rect = [MARGIN, y, textWidth, Math.max(180, pageHeight - y - 60)];
+  (doc as unknown as { addField: (f: FormField) => void }).addField(field);
+
   footer(doc, brand);
   doc.save(`${safeName(assessment.unitCode)}_${safeName(assessment.title)}_answers.pdf`);
 }

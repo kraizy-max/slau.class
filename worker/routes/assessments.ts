@@ -7,7 +7,7 @@
 
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
-import { ASSESSMENT_TYPES, letterGrade, type AssessmentType } from '../../shared/academics';
+import { ASSESSMENT_TYPES, FILE_ONLY_ANSWER, MAX_SUBMISSION_EDITS, letterGrade, type AssessmentType } from '../../shared/academics';
 import type { Clearance } from '../../shared/tuition';
 import type {
   AssessmentPaper,
@@ -365,14 +365,15 @@ assessmentRoutes.get('/assessments/:id/paper', requireRole('student'), async (c)
   const paper: AssessmentPaper = {
     assessment,
     instructions: row.instructions,
-    answerText: submission?.answer_text ?? null,
+    answerText: submission && submission.answer_text !== FILE_ONLY_ANSWER ? submission.answer_text : null,
+    submitted: Boolean(submission),
     editsLeft: submission ? Math.max(0, MAX_EDITS - submission.edits) : MAX_EDITS,
     fileName: submission?.file_name ?? null,
   };
   return c.json(paper);
 });
 
-const MAX_EDITS = 2;
+const MAX_EDITS = MAX_SUBMISSION_EDITS;
 
 /** After the first submission a student may change it twice; the third change is refused. */
 async function useEdit(db: D1Database, assessmentId: string, studentId: string) {
@@ -401,7 +402,7 @@ assessmentRoutes.put('/assessments/:id/answer-file', requireRole('student'), asy
   const now = nowIso();
   await c.env.DB.prepare(
     `INSERT INTO submissions (assessment_id, student_id, answer_text, submitted_at, updated_at, file_key, file_name)
-     VALUES (?, ?, 'Answer sheet uploaded as a file.', ?, ?, ?, ?)
+     VALUES (?, ?, '${FILE_ONLY_ANSWER}', ?, ?, ?, ?)
      ON CONFLICT (assessment_id, student_id) DO UPDATE SET file_key = excluded.file_key, file_name = excluded.file_name, updated_at = excluded.updated_at${existing ? ', edits = edits + 1' : ''}`
   )
     .bind(row.id, student.id, now, now, key, name)

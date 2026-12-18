@@ -10,18 +10,11 @@ import { useApiData } from '../../lib/useApiData';
 import { Dialog, inputClass, labelClass, smallButton } from '../ui';
 import { CredentialsDialog } from './CredentialsDialog';
 
-const ROLE_LABEL: Record<Role, string> = { student: 'Student', lecturer: 'Lecturer', admin: 'Administrator', bursar: 'Bursar' };
 const STATUS_STYLE = {
   active: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
   invited: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
   disabled: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
 } as const;
-const ROLE_BADGE: Record<Role, string> = {
-  student: 'bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:ring-sky-900',
-  lecturer: 'bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:ring-violet-900',
-  admin: 'bg-rose-50 text-[#9E0B1E] ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900',
-  bursar: 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900',
-};
 const ROLE_TABS: Array<{ value: '' | Role; label: string }> = [
   { value: '', label: 'Everyone' },
   { value: 'student', label: 'Students' },
@@ -40,6 +33,75 @@ interface CredentialsToShow {
   name: string;
   signInWith: string;
   password: string;
+}
+
+const SECTION_ORDER: Role[] = ['student', 'lecturer', 'bursar', 'admin'];
+const SECTION_TITLE: Record<Role, string> = { student: 'Students', lecturer: 'Lecturers', bursar: 'Bursars', admin: 'Administrators' };
+
+function PersonRow({ u, isMe, onEdit, onReset }: { u: AdminUserRow; isMe: boolean; onEdit: () => void; onReset: () => void }) {
+  return (
+          <tr className="align-middle hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
+            <td className="px-4 py-3">
+              <div className="flex items-center gap-3">
+              <span className="w-10 h-10 shrink-0 rounded-full bg-gradient-to-br from-[#9E0B1E] to-[#5C0712] text-white text-xs font-bold flex items-center justify-center shadow-sm">
+                {initialsOf(u.displayName)}
+              </span>
+              <div>
+              <div className="font-semibold text-slate-900 dark:text-white">
+                {u.displayName}
+                {isMe && <span className="ml-1.5 text-[10px] text-slate-400">(you)</span>}
+              </div>
+              {u.role === 'student' && u.programmeCode && (
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {findProgramme(u.programmeCode)?.name ?? u.programmeCode}
+                  {u.yearOfStudy ? ` · ${u.yearOfStudy}` : ''}
+                </div>
+              )}
+              </div>
+              </div>
+            </td>
+            <td className="px-4 py-3 font-inter text-xs text-slate-700 dark:text-slate-300">
+              <div>{u.regNumber ?? u.email}</div>
+              {u.regNumber && u.email && <div className="text-slate-500">{u.email}</div>}
+              <div className="text-[10px] text-slate-400 mt-0.5">
+                {[u.hasPassword && 'password', u.googleLinked && 'Google'].filter(Boolean).join(' · ') || 'no sign-in yet'}
+              </div>
+            </td>
+          {u.role === 'lecturer' && <td className="px-4 py-3 text-xs font-inter">{u.units.join(', ') || '—'}</td>}
+            <td className="px-4 py-3">
+              {u.status === 'active' && u.mustChangePassword ? (
+                <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLE.invited}`}>
+                  Default password
+                </span>
+              ) : (
+                <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLE[u.status]}`}>
+                  {STATUS_LABEL[u.status]}
+                </span>
+              )}
+            </td>
+            <td className="px-4 py-3">
+              <div className="flex justify-end gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onEdit()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <Pencil className="w-3 h-3" /> Edit
+                </button>
+                {u.status !== 'disabled' && !isMe && (
+                  <button
+                    type="button"
+                    onClick={() => onReset()}
+                    title="Set the password back to the default"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    <KeyRound className="w-3 h-3" /> Reset password
+                  </button>
+                )}
+              </div>
+            </td>
+          </tr>
+  );
 }
 
 export function UsersPanel() {
@@ -157,100 +219,44 @@ export function UsersPanel() {
         </div>
       </div>
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-x-auto shadow-sm">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
-              <th className="px-4 py-3 font-semibold">Name</th>
-              <th className="px-4 py-3 font-semibold">Signs in with</th>
-              <th className="px-4 py-3 font-semibold">Role</th>
-              <th className="px-4 py-3 font-semibold">Teaches (this semester)</th>
-              <th className="px-4 py-3 font-semibold">Status</th>
-              <th className="px-4 py-3" />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {loading && users.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-500">
-                  Loading…
-                </td>
-              </tr>
-            ) : users.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-500">
-                  No one matches. Use “Add person” to create accounts.
-                </td>
-              </tr>
-            ) : (
-              users.map((u) => (
-                <tr key={u.id} className="align-middle hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                    <span className="w-10 h-10 shrink-0 rounded-full bg-gradient-to-br from-[#9E0B1E] to-[#5C0712] text-white text-xs font-bold flex items-center justify-center shadow-sm">
-                      {initialsOf(u.displayName)}
-                    </span>
-                    <div>
-                    <div className="font-semibold text-slate-900 dark:text-white">
-                      {u.displayName}
-                      {u.id === me.id && <span className="ml-1.5 text-[10px] text-slate-400">(you)</span>}
-                    </div>
-                    {u.role === 'student' && u.programmeCode && (
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {findProgramme(u.programmeCode)?.name ?? u.programmeCode}
-                        {u.yearOfStudy ? ` · ${u.yearOfStudy}` : ''}
-                      </div>
-                    )}
-                    </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 font-inter text-xs text-slate-700 dark:text-slate-300">
-                    <div>{u.regNumber ?? u.email}</div>
-                    {u.regNumber && u.email && <div className="text-slate-500">{u.email}</div>}
-                    <div className="text-[10px] text-slate-400 mt-0.5">
-                      {[u.hasPassword && 'password', u.googleLinked && 'Google'].filter(Boolean).join(' · ') || 'no sign-in yet'}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3"><span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold ring-1 ${ROLE_BADGE[u.role]}`}>{ROLE_LABEL[u.role]}</span></td>
-                  <td className="px-4 py-3 text-xs font-inter">{u.role === 'lecturer' ? u.units.join(', ') || '—' : ''}</td>
-                  <td className="px-4 py-3">
-                    {u.status === 'active' && u.mustChangePassword ? (
-                      <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLE.invited}`}>
-                        Default password
-                      </span>
-                    ) : (
-                      <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLE[u.status]}`}>
-                        {STATUS_LABEL[u.status]}
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setEditing(u)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-                      >
-                        <Pencil className="w-3 h-3" /> Edit
-                      </button>
-                      {u.status !== 'disabled' && u.id !== me.id && (
-                        <button
-                          type="button"
-                          onClick={() => void resetPassword(u)}
-                          title="Set the password back to the default"
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-                        >
-                          <KeyRound className="w-3 h-3" /> Reset password
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      {loading && users.length === 0 ? (
+        <p className="text-center text-xs text-slate-500 py-8">Loading…</p>
+      ) : users.length === 0 ? (
+        <p className="text-center text-xs text-slate-500 py-8">No one matches. Use “Add person” to create accounts.</p>
+      ) : (
+        <div className="space-y-6">
+          {SECTION_ORDER.map((role) => {
+            const people = users.filter((u) => u.role === role);
+            if (people.length === 0) return null;
+            return (
+              <section key={role} aria-labelledby={`people-${role}`} className="space-y-2">
+                <div className="flex items-baseline gap-2 px-1">
+                  <h3 id={`people-${role}`} className="text-sm font-bold text-slate-900 dark:text-white">{SECTION_TITLE[role]}</h3>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">{people.length}</span>
+                </div>
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-x-auto shadow-sm">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                        <th className="px-4 py-3 font-semibold">Name</th>
+                        <th className="px-4 py-3 font-semibold">Signs in with</th>
+                        {role === 'lecturer' && <th className="px-4 py-3 font-semibold">Teaches (this semester)</th>}
+                        <th className="px-4 py-3 font-semibold">Status</th>
+                        <th className="px-4 py-3" />
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {people.map((u) => (
+                        <PersonRow key={u.id} u={u} isMe={u.id === me.id} onEdit={() => setEditing(u)} onReset={() => void resetPassword(u)} />
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
 
       {adding && (
         <AddPersonDialog
