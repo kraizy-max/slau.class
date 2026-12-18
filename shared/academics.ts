@@ -57,3 +57,8 @@ export function zoomMinimumMinutes(startTime: string, endTime: string, percent: 
   const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
   return Math.ceil(((toMin(endTime) - toMin(startTime)) * percent) / 100);
 }
+
+/** Stored as the typed answer when a student submits only an uploaded answer sheet. */
+export const FILE_ONLY_ANSWER = 'Answer sheet uploaded as a file.';
+/** After the first submission a student may edit and submit again this many times, until the due date. */
+export const MAX_SUBMISSION_EDITS = 2;

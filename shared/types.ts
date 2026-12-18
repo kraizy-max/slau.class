@@ -361,6 +361,8 @@ export interface AssessmentPaper {
   assessment: StudentAssessment;
   instructions: string;
   answerText: string | null;
+  /** The student has submitted something (typed or an uploaded file). */
+  submitted: boolean;
   /** Changes still allowed after the first submission (two in all). */
   editsLeft: number;
   fileName: string | null;
