@@ -20,6 +20,8 @@ export interface SessionUser {
   regNumber: string | null;
   programmeCode: string | null;
   yearOfStudy: string | null;
+  /** Students: the intake they joined, "YYYY-MM". */
+  intake: string | null;
   photoUrl: string | null;
   hasPassword: boolean;
   googleLinked: boolean;
@@ -474,5 +476,7 @@ export interface CalendarItem {
   location: string | null;
   description: string | null;
   unitCode: string | null;
+  /** Events aimed at one programme (students of that programme see it). */
+  programmeCode: string | null;
   canEdit: boolean;
 }
