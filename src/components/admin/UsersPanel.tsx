@@ -1,6 +1,7 @@
 import { to12h } from '../../../shared/time';
-import { KeyRound, Pencil, Search, UserPlus } from 'lucide-react';
+import { BookOpenText, CalendarRange, GraduationCap, KeyRound, Pencil, Search, ShieldCheck, UserPlus, Wallet, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { formatIntake, intakeOptions } from '../../../shared/intakes';
 import { findProgramme } from '../../../shared/programmes';
 import type { AdminUserRow, CourseUnit, Role } from '../../../shared/types';
 import { useSignedIn } from '../../context/SessionContext';
@@ -15,13 +16,6 @@ const STATUS_STYLE = {
   invited: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
   disabled: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
 } as const;
-const ROLE_TABS: Array<{ value: '' | Role; label: string }> = [
-  { value: '', label: 'Everyone' },
-  { value: 'student', label: 'Students' },
-  { value: 'lecturer', label: 'Lecturers' },
-  { value: 'bursar', label: 'Bursars' },
-  { value: 'admin', label: 'Admins' },
-];
 const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');
 const STATUS_LABEL = { active: 'Active', invited: 'Invited', disabled: 'Disabled' } as const;
 
@@ -35,72 +29,72 @@ interface CredentialsToShow {
   password: string;
 }
 
-const SECTION_ORDER: Role[] = ['student', 'lecturer', 'bursar', 'admin'];
-const SECTION_TITLE: Record<Role, string> = { student: 'Students', lecturer: 'Lecturers', bursar: 'Bursars', admin: 'Administrators' };
+interface Partition {
+  role: Role;
+  title: string;
+  blurb: string;
+  Icon: LucideIcon;
+  /** Tailwind classes for the icon chip and the card accent. */
+  chip: string;
+  ring: string;
+}
 
-function PersonRow({ u, isMe, onEdit, onReset }: { u: AdminUserRow; isMe: boolean; onEdit: () => void; onReset: () => void }) {
+const PARTITIONS: Partition[] = [
+  { role: 'student', title: 'Students', blurb: 'Grouped by intake', Icon: GraduationCap, chip: 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300', ring: 'ring-sky-300 dark:ring-sky-700' },
+  { role: 'lecturer', title: 'Lecturers', blurb: 'With their course units', Icon: BookOpenText, chip: 'bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300', ring: 'ring-violet-300 dark:ring-violet-700' },
+  { role: 'bursar', title: 'Bursars', blurb: 'Fees and payments', Icon: Wallet, chip: 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300', ring: 'ring-amber-300 dark:ring-amber-700' },
+  { role: 'admin', title: 'Administrators', blurb: 'Full portal access', Icon: ShieldCheck, chip: 'bg-rose-100 text-[#9E0B1E] dark:bg-rose-950/60 dark:text-rose-300', ring: 'ring-rose-300 dark:ring-rose-700' },
+];
+
+function PersonCard({ u, isMe, partition, onEdit, onReset }: { u: AdminUserRow; isMe: boolean; partition: Partition; onEdit: () => void; onReset: () => void }) {
+  const status = u.status === 'active' && u.mustChangePassword ? { style: STATUS_STYLE.invited, label: 'Default password' } : { style: STATUS_STYLE[u.status], label: STATUS_LABEL[u.status] };
   return (
-          <tr className="align-middle hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
-            <td className="px-4 py-3">
-              <div className="flex items-center gap-3">
-              <span className="w-10 h-10 shrink-0 rounded-full bg-gradient-to-br from-[#9E0B1E] to-[#5C0712] text-white text-xs font-bold flex items-center justify-center shadow-sm">
-                {initialsOf(u.displayName)}
-              </span>
-              <div>
-              <div className="font-semibold text-slate-900 dark:text-white">
-                {u.displayName}
-                {isMe && <span className="ml-1.5 text-[10px] text-slate-400">(you)</span>}
-              </div>
-              {u.role === 'student' && u.programmeCode && (
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {findProgramme(u.programmeCode)?.name ?? u.programmeCode}
-                  {u.yearOfStudy ? ` · ${u.yearOfStudy}` : ''}
-                </div>
-              )}
-              </div>
-              </div>
-            </td>
-            <td className="px-4 py-3 font-inter text-xs text-slate-700 dark:text-slate-300">
-              <div>{u.regNumber ?? u.email}</div>
-              {u.regNumber && u.email && <div className="text-slate-500">{u.email}</div>}
-              <div className="text-[10px] text-slate-400 mt-0.5">
-                {[u.hasPassword && 'password', u.googleLinked && 'Google'].filter(Boolean).join(' · ') || 'no sign-in yet'}
-              </div>
-            </td>
-          {u.role === 'lecturer' && <td className="px-4 py-3 text-xs font-inter">{u.units.join(', ') || '—'}</td>}
-            <td className="px-4 py-3">
-              {u.status === 'active' && u.mustChangePassword ? (
-                <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLE.invited}`}>
-                  Default password
-                </span>
-              ) : (
-                <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLE[u.status]}`}>
-                  {STATUS_LABEL[u.status]}
-                </span>
-              )}
-            </td>
-            <td className="px-4 py-3">
-              <div className="flex justify-end gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => onEdit()}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                  <Pencil className="w-3 h-3" /> Edit
-                </button>
-                {u.status !== 'disabled' && !isMe && (
-                  <button
-                    type="button"
-                    onClick={() => onReset()}
-                    title="Set the password back to the default"
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    <KeyRound className="w-3 h-3" /> Reset password
-                  </button>
-                )}
-              </div>
-            </td>
-          </tr>
+    <li className="group relative flex flex-col gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md hover:border-[#9E0B1E]/30">
+      <div className="flex items-start gap-3">
+        <span className="w-11 h-11 shrink-0 rounded-2xl bg-gradient-to-br from-[#9E0B1E] to-[#5C0712] text-white text-sm font-bold flex items-center justify-center shadow-sm">
+          {initialsOf(u.displayName)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <h4 className="truncate font-semibold text-slate-900 dark:text-white">{u.displayName}</h4>
+            {isMe && <span className="text-[10px] text-slate-400">(you)</span>}
+          </div>
+          <p className="truncate font-inter text-xs text-slate-600 dark:text-slate-300">{u.regNumber ?? u.email}</p>
+          {u.regNumber && u.email && <p className="truncate text-[11px] text-slate-500">{u.email}</p>}
+        </div>
+        <span className={`shrink-0 inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${status.style}`}>{status.label}</span>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5 text-[11px]">
+        {u.role === 'student' && u.programmeCode && (
+          <span className={`inline-flex items-center rounded-full px-2 py-0.5 font-semibold ${partition.chip}`} title={findProgramme(u.programmeCode)?.name}>
+            {u.programmeCode}
+          </span>
+        )}
+        {u.role === 'student' && u.yearOfStudy && <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-slate-600 dark:text-slate-300">{u.yearOfStudy}</span>}
+        {u.role === 'student' && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-slate-600 dark:text-slate-300">
+            <CalendarRange className="w-3 h-3" /> {formatIntake(u.intake)}
+          </span>
+        )}
+        {u.role === 'lecturer' &&
+          (u.units.length ? u.units.map((code) => <span key={code} className={`rounded-full px-2 py-0.5 font-inter font-semibold ${partition.chip}`}>{code}</span>) : <span className="text-slate-500">No units yet</span>)}
+        <span className="rounded-full bg-slate-50 dark:bg-slate-800/60 px-2 py-0.5 text-slate-500">
+          {[u.hasPassword && 'password', u.googleLinked && 'Google'].filter(Boolean).join(' · ') || 'no sign-in yet'}
+        </span>
+      </div>
+
+      <div className="flex justify-end gap-1.5 pt-1 border-t border-slate-100 dark:border-slate-800">
+        <button type="button" onClick={onEdit} className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <Pencil className="w-3 h-3" /> Edit
+        </button>
+        {u.status !== 'disabled' && !isMe && (
+          <button type="button" onClick={onReset} title="Set the password back to the default" className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">
+            <KeyRound className="w-3 h-3" /> Reset password
+          </button>
+        )}
+      </div>
+    </li>
   );
 }
 
@@ -109,37 +103,52 @@ export function UsersPanel() {
   const toast = useToast();
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [roleFilter, setRoleFilter] = useState<'' | Role>('');
+  const [role, setRole] = useState<Role>('student');
+  const [intakeFilter, setIntakeFilter] = useState('');
   const [query, setQuery] = useState('');
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<AdminUserRow | null>(null);
   const [credentials, setCredentials] = useState<CredentialsToShow | null>(null);
 
-  const [counts, setCounts] = useState<Record<string, number>>({});
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
-      if (roleFilter) params.set('role', roleFilter);
       if (query.trim()) params.set('q', query.trim());
       const res = await api.get<{ users: AdminUserRow[] }>(`/admin/users?${params}`);
       setUsers(res.users);
-      if (!roleFilter && !query.trim()) {
-        const next: Record<string, number> = { '': res.users.length };
-        for (const u of res.users) next[u.role] = (next[u.role] ?? 0) + 1;
-        setCounts(next);
-      }
     } catch (err) {
       toast({ title: 'Could not load people', message: errorMessage(err), tone: 'warning' });
     } finally {
       setLoading(false);
     }
-  }, [roleFilter, query, toast]);
+  }, [query, toast]);
 
   useEffect(() => {
     const t = window.setTimeout(() => void load(), 250);
     return () => window.clearTimeout(t);
   }, [load]);
+
+  const counts = useMemo(() => {
+    const next: Record<string, number> = {};
+    for (const u of users) next[u.role] = (next[u.role] ?? 0) + 1;
+    return next;
+  }, [users]);
+
+  const partition = PARTITIONS.find((p) => p.role === role)!;
+  const inRole = useMemo(() => users.filter((u) => u.role === role), [users, role]);
+  const intakes = useMemo(() => [...new Set(inRole.map((u) => u.intake ?? ''))].sort().reverse(), [inRole]);
+  const shown = role === 'student' && intakeFilter ? inRole.filter((u) => (u.intake ?? '') === intakeFilter) : inRole;
+
+  // Students are grouped by intake (newest first); the others form one group.
+  const groups = useMemo(() => {
+    if (role !== 'student') return [{ key: 'all', label: '', people: shown }];
+    const byIntake = new Map<string, AdminUserRow[]>();
+    for (const u of shown) byIntake.set(u.intake ?? '', [...(byIntake.get(u.intake ?? '') ?? []), u]);
+    return [...byIntake.entries()]
+      .sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : b.localeCompare(a)))
+      .map(([key, people]) => ({ key, label: formatIntake(key || null), people }));
+  }, [role, shown]);
 
   async function resetPassword(u: AdminUserRow) {
     if (!window.confirm(`Reset ${u.displayName}'s password to the default? They will be signed out and must choose a new password.`)) {
@@ -160,7 +169,7 @@ export function UsersPanel() {
   }
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-5">
       <div className="rounded-3xl bg-gradient-to-br from-[#9E0B1E] via-[#7F0918] to-[#4A050F] text-white p-5 sm:p-6 shadow-lg shadow-rose-900/10">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -177,13 +186,31 @@ export function UsersPanel() {
             <UserPlus className="w-4 h-4" /> Add person
           </button>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5">
-          {ROLE_TABS.slice(1).map((t) => (
-            <div key={t.value} className="rounded-2xl bg-white/10 backdrop-blur px-4 py-3 ring-1 ring-white/15">
-              <div className="text-2xl font-bold tabular-nums">{counts[t.value] ?? '–'}</div>
-              <div className="text-[11px] uppercase tracking-wider text-rose-100/80">{t.label}</div>
-            </div>
-          ))}
+        <div role="tablist" aria-label="Choose a group of people" className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-5">
+          {PARTITIONS.map((p) => {
+            const active = p.role === role;
+            return (
+              <button
+                key={p.role}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setRole(p.role)}
+                className={`text-left rounded-2xl px-4 py-3 ring-1 transition ${
+                  active ? 'bg-white text-slate-900 ring-white shadow-lg' : 'bg-white/10 text-white ring-white/15 hover:bg-white/20 backdrop-blur'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className={`w-8 h-8 rounded-xl flex items-center justify-center ${active ? p.chip : 'bg-white/15 text-white'}`}>
+                    <p.Icon className="w-4 h-4" />
+                  </span>
+                  <span className="text-2xl font-bold tabular-nums">{counts[p.role] ?? 0}</span>
+                </div>
+                <div className={`mt-2 text-sm font-semibold ${active ? 'text-slate-900' : ''}`}>{p.title}</div>
+                <div className={`text-[11px] ${active ? 'text-slate-500' : 'text-rose-100/80'}`}>{p.blurb}</div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -198,68 +225,59 @@ export function UsersPanel() {
             className={`${input} pl-10 rounded-full`}
           />
         </div>
-        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter by role">
-          {ROLE_TABS.map((t) => (
-            <button
-              key={t.value}
-              type="button"
-              role="tab"
-              aria-selected={roleFilter === t.value}
-              onClick={() => setRoleFilter(t.value)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${
-                roleFilter === t.value
-                  ? 'bg-[#9E0B1E] text-white shadow-sm'
-                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-slate-700 hover:ring-[#9E0B1E]/40'
-              }`}
-            >
-              {t.label}
-              {counts[t.value] !== undefined && <span className="ml-1.5 opacity-70 tabular-nums">{counts[t.value]}</span>}
-            </button>
-          ))}
+        {role === 'student' && intakes.length > 0 && (
+          <select value={intakeFilter} onChange={(e) => setIntakeFilter(e.target.value)} aria-label="Filter by intake" className={`${input} w-auto rounded-full`}>
+            <option value="">All intakes</option>
+            {intakes.map((i) => (
+              <option key={i || 'none'} value={i}>{formatIntake(i || null)}</option>
+            ))}
+          </select>
+        )}
+      </div>
+
+      <div className="flex items-center gap-3">
+        <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${partition.chip}`}>
+          <partition.Icon className="w-5 h-5" />
+        </span>
+        <div>
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            {partition.title} <span className="ml-1 text-sm font-medium text-slate-500 tabular-nums">{shown.length}</span>
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{partition.blurb}</p>
         </div>
       </div>
 
       {loading && users.length === 0 ? (
-        <p className="text-center text-xs text-slate-500 py-8">Loading…</p>
-      ) : users.length === 0 ? (
-        <p className="text-center text-xs text-slate-500 py-8">No one matches. Use “Add person” to create accounts.</p>
+        <p className="text-center text-xs text-slate-500 py-10">Loading…</p>
+      ) : shown.length === 0 ? (
+        <div className={`rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 py-10 text-center text-sm text-slate-500 ring-0 ${partition.ring}`}>
+          No {partition.title.toLowerCase()} match. Use “Add person” to create accounts.
+        </div>
       ) : (
         <div className="space-y-6">
-          {SECTION_ORDER.map((role) => {
-            const people = users.filter((u) => u.role === role);
-            if (people.length === 0) return null;
-            return (
-              <section key={role} aria-labelledby={`people-${role}`} className="space-y-2">
-                <div className="flex items-baseline gap-2 px-1">
-                  <h3 id={`people-${role}`} className="text-sm font-bold text-slate-900 dark:text-white">{SECTION_TITLE[role]}</h3>
-                  <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">{people.length}</span>
+          {groups.map((g) => (
+            <div key={g.key} className="space-y-3">
+              {g.label && (
+                <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <CalendarRange className="w-4 h-4 text-[#9E0B1E] dark:text-rose-400" />
+                  {g.label}
+                  <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 tabular-nums text-slate-500">{g.people.length}</span>
+                  <span className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
                 </div>
-                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-x-auto shadow-sm">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="text-left text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
-                        <th className="px-4 py-3 font-semibold">Name</th>
-                        <th className="px-4 py-3 font-semibold">Signs in with</th>
-                        {role === 'lecturer' && <th className="px-4 py-3 font-semibold">Teaches (this semester)</th>}
-                        <th className="px-4 py-3 font-semibold">Status</th>
-                        <th className="px-4 py-3" />
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {people.map((u) => (
-                        <PersonRow key={u.id} u={u} isMe={u.id === me.id} onEdit={() => setEditing(u)} onReset={() => void resetPassword(u)} />
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            );
-          })}
+              )}
+              <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                {g.people.map((u) => (
+                  <PersonCard key={u.id} u={u} isMe={u.id === me.id} partition={partition} onEdit={() => setEditing(u)} onReset={() => void resetPassword(u)} />
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
       )}
 
       {adding && (
         <AddPersonDialog
+          defaultRole={role}
           onClose={() => setAdding(false)}
           onCreated={(created, password) => {
             setAdding(false);
@@ -269,6 +287,7 @@ export function UsersPanel() {
               signInWith: created.regNumber ?? created.email ?? '',
               password,
             });
+            setRole(created.role);
             void load();
           }}
         />
@@ -289,18 +308,39 @@ export function UsersPanel() {
   );
 }
 
+/** The intake picker used when adding or editing a student. */
+function IntakeSelect({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+  const options = intakeOptions(new Date().getFullYear());
+  const known = !value || options.some((o) => o.value === value);
+  return (
+    <div>
+      <label className={label} htmlFor={id}>Intake</label>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={input}>
+        <option value="">No intake set</option>
+        {!known && <option value={value}>{formatIntake(value)}</option>}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>{o.label}</option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 function AddPersonDialog({
+  defaultRole,
   onClose,
   onCreated,
 }: {
+  defaultRole: Role;
   onClose: () => void;
   onCreated: (user: AdminUserRow, temporaryPassword: string) => void;
 }) {
-  const [role, setRole] = useState<Role>('student');
+  const [role, setRole] = useState<Role>(defaultRole);
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [regNumber, setRegNumber] = useState('');
   const [yearOfStudy, setYearOfStudy] = useState('Year 1');
+  const [intake, setIntake] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -320,6 +360,7 @@ function AddPersonDialog({
         email: email || undefined,
         regNumber: role === 'student' ? regNumber : undefined,
         yearOfStudy: role === 'student' ? yearOfStudy : undefined,
+        intake: role === 'student' && intake ? intake : undefined,
       });
       onCreated(res.user, res.temporaryPassword);
     } catch (err) {
@@ -363,6 +404,7 @@ function AddPersonDialog({
             </div>
           </div>
         )}
+        {role === 'student' && <IntakeSelect id="add-intake" value={intake} onChange={setIntake} />}
         <div>
           <label className={label} htmlFor="add-email">Email {role === 'student' ? '(optional, enables Google sign-in)' : ''}</label>
           <input id="add-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={input} placeholder="name@slau.ac.ug" />
@@ -396,6 +438,7 @@ function EditPersonDialog({
   const [email, setEmail] = useState(person.email ?? '');
   const [regNumber, setRegNumber] = useState(person.regNumber ?? '');
   const [yearOfStudy, setYearOfStudy] = useState(person.yearOfStudy ?? '');
+  const [intake, setIntake] = useState(person.intake ?? '');
   const [role, setRole] = useState<Role>(person.role);
   const [disabled, setDisabled] = useState(person.status === 'disabled');
   const [error, setError] = useState('');
@@ -411,7 +454,7 @@ function EditPersonDialog({
         email: email.trim() || null,
         role,
         status: disabled ? 'disabled' : 'active',
-        ...(role === 'student' ? { regNumber, yearOfStudy: yearOfStudy || null } : {}),
+        ...(role === 'student' ? { regNumber, yearOfStudy: yearOfStudy || null, intake: intake || null } : {}),
       });
       toast({ title: 'Saved', message: `${displayName} has been updated.`, tone: 'success' });
       if (isSelf) await refresh();
@@ -456,6 +499,7 @@ function EditPersonDialog({
             </div>
           </div>
         )}
+        {role === 'student' && <IntakeSelect id="edit-intake" value={intake} onChange={setIntake} />}
         {person.role === 'lecturer' && role === 'lecturer' && <LecturerUnits lecturerId={person.id} />}
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={disabled} disabled={isSelf} onChange={(e) => setDisabled(e.target.checked)} className="accent-[#9E0B1E]" />

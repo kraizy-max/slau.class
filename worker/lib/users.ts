@@ -13,6 +13,7 @@ export interface UserRow {
   status: AccountStatus;
   programme_code: string | null;
   year_of_study: string | null;
+  intake: string | null;
   password_hash: string | null;
   google_sub: string | null;
   photo_url: string | null;
@@ -46,6 +47,7 @@ export function toSessionUser(row: UserRow): SessionUser {
     regNumber: row.reg_number,
     programmeCode: row.programme_code,
     yearOfStudy: row.year_of_study,
+    intake: row.intake,
     photoUrl: row.photo_url,
     hasPassword: Boolean(row.password_hash),
     googleLinked: Boolean(row.google_sub),

@@ -1,5 +1,6 @@
 import { CalendarPlus, ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
+import { FACULTIES } from '../../../shared/programmes';
 import { kampalaToday } from '../../../shared/schedule';
 import type { CalendarItem, CourseUnit, EventCategory } from '../../../shared/types';
 import { useSignedIn } from '../../context/SessionContext';
@@ -157,7 +158,7 @@ export function CalendarPanel() {
                       </span>
                       <div className="text-sm font-medium text-slate-900 dark:text-white">{it.title}</div>
                       <div className="text-[11px] text-slate-500">
-                        {[it.time, it.location, it.endDate && it.endDate !== it.startDate ? `until ${it.endDate}` : null, it.kind === 'event' && it.unitCode ? it.unitCode : null]
+                        {[it.time, it.location, it.endDate && it.endDate !== it.startDate ? `until ${it.endDate}` : null, it.kind === 'event' && it.unitCode ? it.unitCode : null, it.kind === 'event' && it.programmeCode ? `${it.programmeCode} students` : null]
                           .filter(Boolean)
                           .join(' · ')}
                       </div>
@@ -215,7 +216,14 @@ function EventDialog({
   const [endDate, setEndDate] = useState(event?.endDate ?? '');
   const [location, setLocation] = useState(event?.location ?? '');
   const [description, setDescription] = useState(event?.description ?? '');
-  const [unitId, setUnitId] = useState(() => (event?.unitCode ? (units.find((u) => u.code === event.unitCode)?.id ?? '') : isAdmin ? '' : (units[0]?.id ?? '')));
+  // Administrators aim an event at the whole university or one programme; lecturers aim it at one of their units.
+  const [audience, setAudience] = useState(() =>
+    isAdmin
+      ? (event?.programmeCode ?? (event?.unitCode ? `unit:${units.find((u) => u.code === event.unitCode)?.id ?? ''}` : ''))
+      : event?.unitCode
+        ? (units.find((u) => u.code === event.unitCode)?.id ?? '')
+        : (units[0]?.id ?? '')
+  );
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -223,7 +231,7 @@ function EventDialog({
     e.preventDefault();
     setError('');
     setSaving(true);
-    const body = { title, category, startDate, endDate: endDate || null, location, description: description || undefined, courseUnitId: unitId || null };
+    const body = { title, category, startDate, endDate: endDate || null, location, description: description || undefined, courseUnitId: isAdmin ? (audience.startsWith('unit:') ? audience.slice(5) || null : null) : audience || null, programmeCode: isAdmin && audience && !audience.startsWith('unit:') ? audience : null };
     try {
       if (event) await api.patch(`/events/${event.id}`, body);
       else await api.post('/events', body);
@@ -249,10 +257,21 @@ function EventDialog({
             </select>
           </div>
           <div>
-            <label className={labelClass} htmlFor="ev-unit">For</label>
-            <select id="ev-unit" value={unitId} onChange={(e) => setUnitId(e.target.value)} className={inputClass}>
-              {isAdmin && <option value="">Whole university</option>}
-              {units.map((u) => <option key={u.id} value={u.id}>{u.code} students</option>)}
+            <label className={labelClass} htmlFor="ev-for">For</label>
+            <select id="ev-for" value={audience} onChange={(e) => setAudience(e.target.value)} className={inputClass}>
+              {isAdmin ? (
+                <>
+                  <option value="">Whole university</option>
+                  {audience.startsWith('unit:') && <option value={audience}>{event?.unitCode} students (existing unit event)</option>}
+                  {FACULTIES.map((f) => (
+                    <optgroup key={f.name} label={f.name}>
+                      {f.programmes.map((p) => <option key={p.code} value={p.code}>{p.code} · {p.name}</option>)}
+                    </optgroup>
+                  ))}
+                </>
+              ) : (
+                units.map((u) => <option key={u.id} value={u.id}>{u.code} students</option>)
+              )}
             </select>
           </div>
           <div>

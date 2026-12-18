@@ -3,6 +3,7 @@
 
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { findProgramme } from '../../shared/programmes';
 import { WEEK_DAYS } from '../../shared/schedule';
 import type { CalendarItem, EventCategory, SessionUser } from '../../shared/types';
 import type { AppEnv } from '../env';
@@ -29,6 +30,13 @@ function myUnitsSql(viewer: SessionUser): { sql: string; args: unknown[] } {
   return { sql: 'SELECT id FROM course_units WHERE 0', args: [] }; // admins: events and semesters only
 }
 
+/** Programmes whose events this person sees: a student's own, and those of the units a lecturer teaches. */
+function myProgrammesSql(viewer: SessionUser): { sql: string; args: unknown[] } {
+  if (viewer.role === 'student') return { sql: 'SELECT programme_code FROM users WHERE id = ? AND programme_code IS NOT NULL', args: [viewer.id] };
+  if (viewer.role === 'lecturer') return { sql: 'SELECT programme_code FROM course_units WHERE lecturer_id = ?', args: [viewer.id] };
+  return { sql: 'SELECT code FROM programmes WHERE 0', args: [] };
+}
+
 calendarRoutes.get('/calendar', requireRole(), async (c) => {
   const viewer = signedInUser(c);
   const from = DATE.safeParse(c.req.query('from'));
@@ -39,16 +47,23 @@ calendarRoutes.get('/calendar', requireRole(), async (c) => {
 
   const db = c.env.DB;
   const mine = myUnitsSql(viewer);
+  const mineProgrammes = myProgrammesSql(viewer);
   const [events, units, assessments, semesters] = await Promise.all([
     db
       .prepare(
         `SELECT e.*, cu.code AS unit_code, cu.lecturer_id FROM events e LEFT JOIN course_units cu ON cu.id = e.course_unit_id
          WHERE e.start_date <= ? AND COALESCE(e.end_date, e.start_date) >= ?
-           AND (e.course_unit_id IS NULL ${viewer.role === 'admin' ? 'OR 1' : `OR e.course_unit_id IN (${mine.sql})`})
+           AND (${
+             viewer.role === 'admin'
+               ? '1'
+               : `(e.course_unit_id IS NULL AND e.programme_code IS NULL)
+                  OR e.course_unit_id IN (${mine.sql})
+                  OR e.programme_code IN (${mineProgrammes.sql})`
+           })
          ORDER BY e.start_date`
       )
-      .bind(to.data, from.data, ...mine.args)
-      .all<{ id: string; title: string; category: EventCategory; start_date: string; end_date: string | null; location: string; description: string | null; unit_code: string | null; lecturer_id: string | null; created_by: string | null; course_unit_id: string | null }>(),
+      .bind(to.data, from.data, ...(viewer.role === 'admin' ? [] : [...mine.args, ...mineProgrammes.args]))
+      .all<{ id: string; title: string; category: EventCategory; start_date: string; end_date: string | null; location: string; description: string | null; unit_code: string | null; lecturer_id: string | null; created_by: string | null; course_unit_id: string | null; programme_code: string | null }>(),
     db
       .prepare(
         `SELECT cu.id, cu.code, cu.title, cu.schedule_day, cu.start_time, cu.end_time, cu.room, s.start_date, s.end_date
@@ -80,6 +95,7 @@ calendarRoutes.get('/calendar', requireRole(), async (c) => {
     location: e.location || null,
     description: e.description,
     unitCode: e.unit_code,
+    programmeCode: e.programme_code,
     canEdit: viewer.role === 'admin' || (e.course_unit_id !== null && e.lecturer_id === viewer.id),
   }));
 
@@ -102,6 +118,7 @@ calendarRoutes.get('/calendar', requireRole(), async (c) => {
         location: u.room || 'Online',
         description: null,
         unitCode: u.code,
+        programmeCode: null,
         canEdit: false,
       });
     }
@@ -118,6 +135,7 @@ calendarRoutes.get('/calendar', requireRole(), async (c) => {
       location: null,
       description: null,
       unitCode: a.code,
+      programmeCode: null,
       canEdit: false,
     });
   }
@@ -127,7 +145,7 @@ calendarRoutes.get('/calendar', requireRole(), async (c) => {
       [s.end_date, 'ends'],
     ] as const) {
       if (date >= from.data && date <= to.data) {
-        items.push({ id: `semester-${s.id}-${label}`, kind: 'semester', title: `${s.name} ${label}`, category: 'academic', startDate: date, endDate: null, time: null, location: null, description: null, unitCode: null, canEdit: false });
+        items.push({ id: `semester-${s.id}-${label}`, kind: 'semester', title: `${s.name} ${label}`, category: 'academic', startDate: date, endDate: null, time: null, location: null, description: null, unitCode: null, programmeCode: null, canEdit: false });
       }
     }
   }
@@ -144,10 +162,16 @@ const eventSchema = z
     location: z.string().trim().max(120).default(''),
     description: z.string().trim().max(2000).optional(),
     courseUnitId: z.string().max(64).nullable().optional(),
+    programmeCode: z.string().max(16).nullable().optional(),
   })
-  .refine((v) => !v.endDate || v.endDate >= v.startDate, { path: ['endDate'], message: 'The end date must be on or after the start date.' });
+  .refine((v) => !v.endDate || v.endDate >= v.startDate, { path: ['endDate'], message: 'The end date must be on or after the start date.' })
+  .refine((v) => !(v.courseUnitId && v.programmeCode), { path: ['programmeCode'], message: 'Choose a programme or a unit, not both.' });
 
-async function checkEventScope(db: D1Database, viewer: SessionUser, courseUnitId: string | null | undefined) {
+async function checkEventScope(db: D1Database, viewer: SessionUser, courseUnitId: string | null | undefined, programmeCode?: string | null) {
+  if (programmeCode) {
+    if (viewer.role !== 'admin') throw new ApiError(403, 'Only administrators can add events for a whole programme.', 'forbidden');
+    if (!findProgramme(programmeCode)) throw new ApiError(400, 'Unknown programme.', 'invalid_input');
+  }
   if (viewer.role === 'admin') {
     if (courseUnitId && !(await db.prepare('SELECT 1 FROM course_units WHERE id = ?').bind(courseUnitId).first())) {
       throw new ApiError(400, 'Unknown course unit.', 'invalid_input');
@@ -163,13 +187,13 @@ async function checkEventScope(db: D1Database, viewer: SessionUser, courseUnitId
 calendarRoutes.post('/events', requireRole('lecturer', 'admin'), async (c) => {
   const viewer = signedInUser(c);
   const body = await readJson(c, eventSchema);
-  await checkEventScope(c.env.DB, viewer, body.courseUnitId);
+  await checkEventScope(c.env.DB, viewer, body.courseUnitId, body.programmeCode);
   const id = crypto.randomUUID();
   await c.env.DB.prepare(
-    `INSERT INTO events (id, title, category, start_date, end_date, location, description, course_unit_id, created_by, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO events (id, title, category, start_date, end_date, location, description, course_unit_id, programme_code, created_by, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
-    .bind(id, body.title, body.category, body.startDate, body.endDate ?? null, body.location, body.description || null, body.courseUnitId ?? null, viewer.id, nowIso())
+    .bind(id, body.title, body.category, body.startDate, body.endDate ?? null, body.location, body.description || null, body.courseUnitId ?? null, body.programmeCode ?? null, viewer.id, nowIso())
     .run();
   await audit(c.env.DB, viewer.id, 'event.create', { type: 'event', id }, { title: body.title });
   if (body.courseUnitId) {
@@ -179,6 +203,15 @@ calendarRoutes.post('/events', requireRole('lecturer', 'admin'), async (c) => {
     await notify(
       c,
       results.map((s) => ({ userId: s.student_id, type: 'event', title: `New event: ${body.title}`, body: `${body.startDate}${body.location ? ` · ${body.location}` : ''}`, linkTab: 'calendar' }))
+    );
+  }
+  if (body.programmeCode) {
+    const { results } = await c.env.DB.prepare(`SELECT id FROM users WHERE role = 'student' AND status != 'disabled' AND programme_code = ?`)
+      .bind(body.programmeCode)
+      .all<{ id: string }>();
+    await notify(
+      c,
+      results.map((s) => ({ userId: s.id, type: 'event', title: `New event: ${body.title}`, body: `${body.startDate}${body.location ? ` · ${body.location}` : ''}`, linkTab: 'calendar' }))
     );
   }
   return c.json({ id }, 201);
@@ -200,11 +233,11 @@ calendarRoutes.patch('/events/:id', requireRole('lecturer', 'admin'), async (c) 
   const viewer = signedInUser(c);
   const row = await editableEvent(c.env.DB, viewer, c.req.param('id'));
   const body = await readJson(c, eventSchema);
-  await checkEventScope(c.env.DB, viewer, body.courseUnitId);
+  await checkEventScope(c.env.DB, viewer, body.courseUnitId, body.programmeCode);
   await c.env.DB.prepare(
-    'UPDATE events SET title = ?, category = ?, start_date = ?, end_date = ?, location = ?, description = ?, course_unit_id = ? WHERE id = ?'
+    'UPDATE events SET title = ?, category = ?, start_date = ?, end_date = ?, location = ?, description = ?, course_unit_id = ?, programme_code = ? WHERE id = ?'
   )
-    .bind(body.title, body.category, body.startDate, body.endDate ?? null, body.location, body.description || null, body.courseUnitId ?? null, row.id)
+    .bind(body.title, body.category, body.startDate, body.endDate ?? null, body.location, body.description || null, body.courseUnitId ?? null, body.programmeCode ?? null, row.id)
     .run();
   return c.json({ ok: true });
 });

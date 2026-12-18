@@ -4,6 +4,7 @@
 
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { INTAKE_PATTERN } from '../../shared/intakes';
 import { normaliseRegNumber, programmeCodeFromReg } from '../../shared/programmes';
 import type { AdminUserRow } from '../../shared/types';
 import type { AppEnv } from '../env';
@@ -21,6 +22,7 @@ const ROLE = z.enum(['student', 'lecturer', 'admin', 'bursar']);
 const NAME = z.string().trim().min(2, 'Enter a full name.').max(120);
 const EMAIL = z.string().trim().toLowerCase().email('Enter a valid email address.').max(160);
 const YEAR = z.string().trim().max(32);
+const INTAKE = z.string().regex(INTAKE_PATTERN, 'Choose an intake such as August 2026.');
 
 function isUniqueViolation(err: unknown): string | null {
   const msg = err instanceof Error ? err.message : String(err);
@@ -98,6 +100,7 @@ const createUserSchema = z
     email: EMAIL.optional().or(z.literal('').transform(() => undefined)),
     regNumber: z.string().trim().max(48).optional(),
     yearOfStudy: YEAR.optional(),
+    intake: INTAKE.nullable().optional(),
   })
   .superRefine((v, ctx) => {
     if (v.role === 'student') {
@@ -129,9 +132,9 @@ admin.post('/users', async (c) => {
 
   try {
     await c.env.DB.prepare(
-      `INSERT INTO users (id, email, reg_number, display_name, role, admin_scope, status, programme_code, year_of_study,
+      `INSERT INTO users (id, email, reg_number, display_name, role, admin_scope, status, programme_code, year_of_study, intake,
          password_hash, must_change_password, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, 1, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, 1, ?, ?)`
     )
       .bind(
         id,
@@ -142,6 +145,7 @@ admin.post('/users', async (c) => {
         stored.adminScope,
         programmeCode,
         body.role === 'student' ? (body.yearOfStudy || null) : null,
+        body.role === 'student' ? (body.intake ?? null) : null,
         passwordHash,
         now,
         now
@@ -166,6 +170,7 @@ const updateUserSchema = z
     role: ROLE.optional(),
     status: z.enum(['active', 'disabled']).optional(),
     yearOfStudy: YEAR.nullable().optional(),
+    intake: INTAKE.nullable().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, 'Nothing to change.');
 
@@ -223,7 +228,7 @@ admin.patch('/users/:id', async (c) => {
     db
       .prepare(
         `UPDATE users SET display_name = ?, email = ?, reg_number = ?, programme_code = ?, role = ?, admin_scope = ?,
-           status = ?, year_of_study = ?, updated_at = ? WHERE id = ?`
+           status = ?, year_of_study = ?, intake = ?, updated_at = ? WHERE id = ?`
       )
       .bind(
         body.displayName ?? target.display_name,
@@ -234,6 +239,7 @@ admin.patch('/users/:id', async (c) => {
         storedRole(nextRole).adminScope,
         status,
         nextRole === 'student' ? (body.yearOfStudy === undefined ? target.year_of_study : body.yearOfStudy) : null,
+        nextRole === 'student' ? (body.intake === undefined ? target.intake : body.intake) : null,
         nowIso(),
         target.id
       ),
