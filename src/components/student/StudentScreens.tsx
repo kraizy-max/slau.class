@@ -112,7 +112,7 @@ export function StudentOverview({ onOpenModules, onOpenDocuments }: { onOpenModu
               </p>
             )}
             {ended.length > 0 && (
-              <Collapsible title="Ended this week" count={ended.length} hint="Lectures that have already taken place">
+              <Collapsible alwaysOpen title="Ended this week" count={ended.length} hint="Lectures that have already taken place">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
                   {ended.map((unit) => (
                     <ModuleCard key={unit.id} unit={unit} compact />

@@ -85,16 +85,11 @@ export function LecturerHome() {
 
 const ADMIN_NAV: NavItem[] = [
   { id: 'people', label: 'People', icon: <Users className="w-4 h-4" /> },
-  { id: 'payments', label: 'Payments', icon: <CreditCard className="w-4 h-4" /> },
-  { id: 'fees', label: 'Fees by programme', icon: <Landmark className="w-4 h-4" /> },
-  { id: 'bursaries', label: 'Bursaries', icon: <BadgeCheck className="w-4 h-4" /> },
-  { id: 'attendance', label: 'Attendance', icon: <UserCheck className="w-4 h-4" /> },
-  { id: 'assessments', label: 'Assessments', icon: <GraduationCap className="w-4 h-4" /> },
-  { id: 'units', label: 'Course Units', icon: <BookOpen className="w-4 h-4" /> },
+  { id: 'semesters', label: 'Semesters', icon: <CalendarRange className="w-4 h-4" /> },
+  { id: 'attendance', label: 'Lecturer attendance', icon: <UserCheck className="w-4 h-4" /> },
   { id: 'messages', label: 'Messages', icon: <MessageSquare className="w-4 h-4" /> },
   { id: 'documents', label: 'Documents', icon: <FolderOpen className="w-4 h-4" /> },
   { id: 'calendar', label: 'Calendar', icon: <CalendarDays className="w-4 h-4" /> },
-  { id: 'semesters', label: 'Semesters', icon: <CalendarRange className="w-4 h-4" /> },
   { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4" /> },
   { id: 'demo', label: 'Demo data', icon: <Database className="w-4 h-4" /> },
 ];
@@ -104,17 +99,7 @@ export function AdminHome() {
   return (
     <PortalShell navItems={ADMIN_NAV} activeTab={tab} onTabChange={setTab}>
       {tab === 'people' && <UsersPanel />}
-      {tab === 'payments' && <PaymentsPanel />}
-      {tab === 'fees' && <ProgrammeFeesPanel />}
-      {tab === 'bursaries' && <BursariesPanel />}
-      {tab === 'attendance' && (
-        <div className="space-y-6">
-          <MissingSessions />
-          <AttendancePanel />
-        </div>
-      )}
-      {tab === 'assessments' && <AssessmentsPanel />}
-      {tab === 'units' && <CourseUnitsPanel />}
+      {tab === 'attendance' && <MissingSessions />}
       {tab === 'semesters' && <SemestersPanel />}
       {tab === 'messages' && <MessagesPanel />}
       {tab === 'documents' && <StaffDocuments />}

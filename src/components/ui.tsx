@@ -63,6 +63,7 @@ export function Collapsible({
   hint,
   count,
   defaultOpen = false,
+  alwaysOpen = false,
   children,
 }: {
   title: string;
@@ -71,9 +72,27 @@ export function Collapsible({
   /** Shown as a small badge next to the title. */
   count?: number;
   defaultOpen?: boolean;
+  /** Always shown, with no arrow to close it. */
+  alwaysOpen?: boolean;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  if (alwaysOpen) {
+    return (
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl">
+        <div className="px-4 py-3">
+          <span className="flex items-center gap-2">
+            <span className="text-sm font-semibold text-slate-900 dark:text-white">{title}</span>
+            {count !== undefined && (
+              <span className="px-1.5 py-0.5 rounded-full text-[11px] font-inter tabular-nums bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">{count}</span>
+            )}
+          </span>
+          {hint && <span className="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">{hint}</span>}
+        </div>
+        <div className="px-4 pb-4 pt-1 border-t border-slate-100 dark:border-slate-800">{children}</div>
+      </div>
+    );
+  }
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl">
       <button

@@ -31,7 +31,7 @@ export function overallRate(records: AttendanceRecordView[]): number | null {
   return Math.round((records.filter((r) => attended(r.status)).length / records.length) * 100);
 }
 
-/** Bars per teaching week: attended share, with the 50% and 80% guide lines. */
+/** A line over the teaching weeks: attended share, with the 50% and 80% guide lines. */
 export function WeeklyAttendanceChart({ records }: { records: AttendanceRecordView[] }) {
   const weeks = useMemo(() => weeklyStats(records).slice(-12), [records]);
   if (!weeks.length) {
@@ -43,8 +43,9 @@ export function WeeklyAttendanceChart({ records }: { records: AttendanceRecordVi
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
   const step = plotW / weeks.length;
-  const barW = Math.min(30, step * 0.55);
   const y = (pct: number) => pad.top + plotH * (1 - pct / 100);
+  const x = (i: number) => pad.left + step * i + step / 2;
+  const points = weeks.map((w, i) => `${x(i)},${y(w.rate)}`).join(' ');
 
   return (
     <figure>
@@ -64,14 +65,14 @@ export function WeeklyAttendanceChart({ records }: { records: AttendanceRecordVi
             </text>
           </g>
         ))}
+        <polyline points={points} fill="none" strokeWidth={2.5} strokeLinejoin="round" className="stroke-slate-400 dark:stroke-slate-500" />
         {weeks.map((w, i) => {
-          const cx = pad.left + step * i + step / 2;
           const colour = w.rate >= 80 ? 'fill-emerald-600' : w.rate >= 50 ? 'fill-amber-500' : 'fill-rose-600';
           return (
             <g key={w.week}>
               <title>{`Week ${w.week}: ${w.rate}% · ${w.present} present, ${w.late} late, ${w.excused} excused, ${w.absent} absent`}</title>
-              <rect x={cx - barW / 2} y={y(w.rate)} width={barW} height={plotH * (w.rate / 100)} rx={3} className={colour} />
-              <text x={cx} y={height - 8} textAnchor="middle" className="fill-slate-500 text-[10px] font-inter">
+              <circle cx={x(i)} cy={y(w.rate)} r={5} className={colour} />
+              <text x={x(i)} y={height - 8} textAnchor="middle" className="fill-slate-500 text-[10px] font-inter">
                 W{w.week}
               </text>
             </g>

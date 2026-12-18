@@ -55,7 +55,7 @@ export function StudentAttendance() {
         </p>
       )}
 
-      <Collapsible title="Weekly attendance" hint="Bars per teaching week and a heat map by day">
+      <Collapsible alwaysOpen title="Weekly attendance" hint="A line per teaching week and a heat map by day">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-3">
           <div>
             <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">By week</h3>
