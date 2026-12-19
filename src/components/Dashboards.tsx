@@ -1,10 +1,11 @@
-import { BadgeCheck, BookOpen, Database, CalendarDays, CalendarRange, ClipboardList, CreditCard, FolderOpen, GraduationCap, Landmark, LayoutDashboard, MessageSquare, Settings, UserCheck, Users } from 'lucide-react';
+import { BadgeCheck, BookOpen, Database, CalendarDays, CalendarRange, ClipboardList, CreditCard, FolderOpen, GraduationCap, Building2, Landmark, LayoutDashboard, MessageSquare, Settings, UserCheck, Users } from 'lucide-react';
 import { useState } from 'react';
 import { BursariesPanel } from './bursar/BursariesPanel';
 import { BursarOverview } from './bursar/BursarOverview';
 import { ProgrammeFeesPanel } from './bursar/ProgrammeFeesPanel';
 import { CalendarPanel } from './calendar/CalendarPanel';
 import { DocumentRepository, StaffDocuments } from './documents/Documents';
+import { HodPanel } from './hod/HodPanel';
 import { MessagesPanel, type ComposeIntent } from './messages/MessagesPanel';
 import { DemoDataPanel } from './admin/DemoDataPanel';
 import { MissingSessions } from './admin/MissingSessions';
@@ -12,6 +13,7 @@ import { PaymentsPanel } from './admin/PaymentsPanel';
 import { SemestersPanel } from './admin/SemestersPanel';
 import { SettingsPanel } from './admin/SettingsPanel';
 import { UsersPanel } from './admin/UsersPanel';
+import { useSignedIn } from '../context/SessionContext';
 import { PortalShell, type NavItem } from './PortalShell';
 import { AssessmentsPanel } from './staff/AssessmentsPanel';
 import { AttendancePanel } from './staff/AttendancePanel';
@@ -69,10 +71,16 @@ const LECTURER_NAV: NavItem[] = [
   { id: 'calendar', label: 'Calendar', icon: <CalendarDays className="w-4 h-4" /> },
 ];
 
+const HOD_NAV: NavItem = { id: 'department', label: 'Department', icon: <Building2 className="w-4 h-4" /> };
+
 export function LecturerHome() {
+  const { user } = useSignedIn();
   const [tab, setTab] = useState('units');
+  // Heads of department get one extra tab for changing their students' modules.
+  const nav = user.hodFaculty ? [HOD_NAV, ...LECTURER_NAV] : LECTURER_NAV;
   return (
-    <PortalShell navItems={LECTURER_NAV} activeTab={tab} onTabChange={setTab}>
+    <PortalShell navItems={nav} activeTab={tab} onTabChange={setTab}>
+      {tab === 'department' && user.hodFaculty && <HodPanel />}
       {tab === 'units' && <CourseUnitsPanel />}
       {tab === 'attendance' && <AttendancePanel />}
       {tab === 'assessments' && <AssessmentsPanel />}

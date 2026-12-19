@@ -2,7 +2,7 @@ import { to12h } from '../../../shared/time';
 import { BookOpenText, CalendarRange, GraduationCap, KeyRound, Pencil, Search, ShieldCheck, UserPlus, Wallet, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { formatIntake, intakeOptions } from '../../../shared/intakes';
-import { findProgramme } from '../../../shared/programmes';
+import { FACULTIES, findProgramme } from '../../../shared/programmes';
 import type { AdminUserRow, CourseUnit, Role } from '../../../shared/types';
 import { useSignedIn } from '../../context/SessionContext';
 import { useToast } from '../../context/ToastContext';
@@ -76,6 +76,9 @@ function PersonCard({ u, isMe, partition, onEdit, onReset }: { u: AdminUserRow; 
           <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-slate-600 dark:text-slate-300">
             <CalendarRange className="w-3 h-3" /> {formatIntake(u.intake)}
           </span>
+        )}
+        {u.role === 'lecturer' && u.hodFaculty && (
+          <span className="inline-flex items-center rounded-full bg-[#9E0B1E] text-white px-2 py-0.5 font-semibold" title={u.hodFaculty}>HOD · {u.hodFaculty.replace(/^Faculty of /, '')}</span>
         )}
         {u.role === 'lecturer' &&
           (u.units.length ? u.units.map((code) => <span key={code} className={`rounded-full px-2 py-0.5 font-inter font-semibold ${partition.chip}`}>{code}</span>) : <span className="text-slate-500">No units yet</span>)}
@@ -308,6 +311,22 @@ export function UsersPanel() {
   );
 }
 
+/** Lecturers can be appointed head of a department (one of the university's faculties). */
+function HodSelect({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div>
+      <label className={label} htmlFor={id}>Head of department</label>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={input}>
+        <option value="">Not a head of department</option>
+        {FACULTIES.map((f) => (
+          <option key={f.name} value={f.name}>{f.name}</option>
+        ))}
+      </select>
+      <p className="mt-1 text-[11px] text-slate-500">A head of department can add and drop modules for the students of that faculty.</p>
+    </div>
+  );
+}
+
 /** The intake picker used when adding or editing a student. */
 function IntakeSelect({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
   const options = intakeOptions(new Date().getFullYear());
@@ -341,6 +360,7 @@ function AddPersonDialog({
   const [regNumber, setRegNumber] = useState('');
   const [yearOfStudy, setYearOfStudy] = useState('Year 1');
   const [intake, setIntake] = useState('');
+  const [hodFaculty, setHodFaculty] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -361,6 +381,7 @@ function AddPersonDialog({
         regNumber: role === 'student' ? regNumber : undefined,
         yearOfStudy: role === 'student' ? yearOfStudy : undefined,
         intake: role === 'student' && intake ? intake : undefined,
+        hodFaculty: role === 'lecturer' && hodFaculty ? hodFaculty : undefined,
       });
       onCreated(res.user, res.temporaryPassword);
     } catch (err) {
@@ -405,6 +426,7 @@ function AddPersonDialog({
           </div>
         )}
         {role === 'student' && <IntakeSelect id="add-intake" value={intake} onChange={setIntake} />}
+        {role === 'lecturer' && <HodSelect id="add-hod" value={hodFaculty} onChange={setHodFaculty} />}
         <div>
           <label className={label} htmlFor="add-email">Email {role === 'student' ? '(optional, enables Google sign-in)' : ''}</label>
           <input id="add-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={input} placeholder="name@slau.ac.ug" />
@@ -439,6 +461,7 @@ function EditPersonDialog({
   const [regNumber, setRegNumber] = useState(person.regNumber ?? '');
   const [yearOfStudy, setYearOfStudy] = useState(person.yearOfStudy ?? '');
   const [intake, setIntake] = useState(person.intake ?? '');
+  const [hodFaculty, setHodFaculty] = useState(person.hodFaculty ?? '');
   const [role, setRole] = useState<Role>(person.role);
   const [disabled, setDisabled] = useState(person.status === 'disabled');
   const [error, setError] = useState('');
@@ -455,6 +478,7 @@ function EditPersonDialog({
         role,
         status: disabled ? 'disabled' : 'active',
         ...(role === 'student' ? { regNumber, yearOfStudy: yearOfStudy || null, intake: intake || null } : {}),
+        ...(role === 'lecturer' ? { hodFaculty: hodFaculty || null } : {}),
       });
       toast({ title: 'Saved', message: `${displayName} has been updated.`, tone: 'success' });
       if (isSelf) await refresh();
@@ -500,6 +524,7 @@ function EditPersonDialog({
           </div>
         )}
         {role === 'student' && <IntakeSelect id="edit-intake" value={intake} onChange={setIntake} />}
+        {role === 'lecturer' && <HodSelect id="edit-hod" value={hodFaculty} onChange={setHodFaculty} />}
         {person.role === 'lecturer' && role === 'lecturer' && <LecturerUnits lecturerId={person.id} />}
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={disabled} disabled={isSelf} onChange={(e) => setDisabled(e.target.checked)} className="accent-[#9E0B1E]" />

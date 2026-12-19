@@ -6,7 +6,7 @@ import { useSignedIn } from '../../context/SessionContext';
 import { useToast } from '../../context/ToastContext';
 import { api, errorMessage } from '../../lib/api';
 import { useApiData } from '../../lib/useApiData';
-import { FormError, inputClass, labelClass, primaryButton } from '../ui';
+import { FormError, inputClass, labelClass, primaryButton, Collapsible } from '../ui';
 
 const STATUS_STYLE = {
   pending: 'text-amber-700 dark:text-amber-400',
@@ -199,11 +199,8 @@ export function StudentPayments() {
           </button>
         </form>
 
-        <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5">
-          <div className="flex items-center gap-2 mb-4">
-            <Receipt className="w-4 h-4 text-slate-600 dark:text-slate-400" />
-            <h2 className="text-base font-semibold text-slate-900 dark:text-white">Tuition payment history ({data.payments.length})</h2>
-          </div>
+        <div className="lg:col-span-7 self-start">
+          <Collapsible title="Tuition payment history" count={data.payments.length} hint="Tap to show or hide your payments">
           {data.payments.length === 0 ? (
             <p className="py-10 text-center text-xs text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
               No tuition payments recorded for this semester yet.
@@ -240,6 +237,7 @@ export function StudentPayments() {
               </table>
             </div>
           )}
+          </Collapsible>
         </div>
       </div>
     </div>

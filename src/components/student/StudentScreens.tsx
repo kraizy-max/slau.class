@@ -1,5 +1,5 @@
 import { to12h } from '../../../shared/time';
-import { BookOpen, CheckCircle2, ChevronDown, ChevronRight, Lock, MessageSquare, Plus, Trash2 } from 'lucide-react';
+import { BookOpen, CheckCircle2, ChevronDown, ChevronRight, Lock, MessageSquare, Plus } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { findProgramme } from '../../../shared/programmes';
 import { dateThisWeek, lectureStatus, semesterAcceptsChanges } from '../../../shared/schedule';
@@ -189,17 +189,6 @@ export function StudentModules({ onRequestChange }: { onRequestChange: (draft: s
     }
   }
 
-  async function drop(unit: CourseUnit) {
-    if (!window.confirm(`Drop ${unit.code} — ${unit.title}?`)) return;
-    try {
-      await api.delete(`/enrollments/${unit.id}`);
-      toast({ title: 'Module dropped', message: `${unit.code} removed from your semester.`, tone: 'info' });
-      await units.reload();
-    } catch (err) {
-      toast({ title: 'Could not drop', message: errorMessage(err), tone: 'warning' });
-    }
-  }
-
   const loading = (units.loading && !units.data) || (semesters.loading && !semesters.data);
 
   return (
@@ -208,7 +197,7 @@ export function StudentModules({ onRequestChange }: { onRequestChange: (draft: s
         <h2 className="text-base font-semibold text-slate-900 dark:text-white">Semester modules</h2>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
           Your account is linked to <span className="font-semibold">{programme ? `${programme.code} — ${programme.name}` : 'your programme'}</span>. Open
-          semesters allow registering and dropping modules; ended semesters stay visible as your record.
+          semesters allow registering modules; ended semesters stay visible as your record. To drop or change a module, please see your Head of Department.
         </p>
         <button
           type="button"
@@ -356,18 +345,7 @@ export function StudentModules({ onRequestChange }: { onRequestChange: (draft: s
                           </span>
                         </label>
                         {unit.enrolled && (
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Registered</span>
-                            {open && (
-                              <button
-                                type="button"
-                                onClick={() => void drop(unit)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
-                              >
-                                <Trash2 className="w-3 h-3" /> Drop
-                              </button>
-                            )}
-                          </div>
+                          <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Registered</span>
                         )}
                       </li>
                     ))}

@@ -150,16 +150,16 @@ export function StudentAssessments() {
       {data && list.length === 0 && (
         <p className="text-sm text-slate-500 dark:text-slate-400 text-center py-8">No coursework or exams have been published for your modules yet.</p>
       )}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
         {list.map((a) => (
-          <article key={a.id} className={`${panel} flex flex-col gap-3`}>
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <article key={a.id} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl sm:rounded-2xl p-3 sm:p-5 flex flex-col gap-2 sm:gap-3 min-w-0">
+            <div className="flex flex-col-reverse sm:flex-row items-start justify-between gap-1 sm:gap-2">
+              <div className="min-w-0">
+                <div className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
                   {ASSESSMENT_TYPE_LABEL[a.type]} · <span className="font-inter">{a.unitCode}</span>
                 </div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{a.title}</h3>
-                <div className="text-xs text-slate-500 dark:text-slate-400 font-inter">
+                <h3 className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white leading-snug">{a.title}</h3>
+                <div className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 font-inter">
                   Due {a.dueDate} · out of {a.maxScore} · {a.weightPercent}% of the unit
                 </div>
               </div>
@@ -173,16 +173,13 @@ export function StudentAssessments() {
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500"><Clock className="w-3.5 h-3.5" /> Closed</span>
               ) : null}
             </div>
-            <div className={`flex items-start gap-2 text-xs rounded-xl px-3 py-2 ${a.cleared ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300' : 'bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300'}`}>
-              {a.cleared ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <ShieldAlert className="w-4 h-4 shrink-0" />}
-              <span>
-                {a.cleared ? 'Cleared' : 'Not yet cleared'}: needs <span className="font-inter">{a.requiredPercent}%</span> of tuition paid (you:{' '}
-                <span className="font-inter">{a.yourPercent}%</span>), set by the administration.
-              </span>
+            <div className={`flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold rounded-lg px-2 py-1 sm:px-3 sm:py-1.5 ${a.cleared ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300' : 'bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300'}`}>
+              {a.cleared ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <ShieldAlert className="w-3.5 h-3.5 shrink-0" />}
+              <span>{a.cleared ? 'Cleared' : <>Clearance needs <span className="font-inter">{a.requiredPercent}%</span></>}</span>
             </div>
-            {a.remarks && <p className="text-xs text-slate-600 dark:text-slate-300">Lecturer’s remarks: {a.remarks}</p>}
+            {a.remarks && <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 line-clamp-2">Lecturer’s remarks: {a.remarks}</p>}
             <div className="mt-auto">
-              <button type="button" disabled={!a.cleared} onClick={() => setOpen(a)} className={a.cleared ? primaryButton : `${secondaryButton} opacity-60`}>
+              <button type="button" disabled={!a.cleared} onClick={() => setOpen(a)} className={`${a.cleared ? primaryButton : `${secondaryButton} opacity-60`} w-full sm:w-auto px-3! py-1.5! text-xs! sm:px-4! sm:py-2! sm:text-sm!`}>
                 {a.cleared ? <FileText className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
                 {!a.cleared ? 'Locked' : a.open && a.score === null ? (a.submittedAt ? 'View or edit answers' : 'Open and answer') : 'View'}
               </button>
