@@ -2,14 +2,13 @@ import { to12h } from '../../../shared/time';
 import { BookOpen, CheckCircle2, ChevronDown, ChevronRight, Lock, MessageSquare, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { findProgramme } from '../../../shared/programmes';
-import { lectureStatus, semesterAcceptsChanges } from '../../../shared/schedule';
+import { dateThisWeek, lectureStatus, semesterAcceptsChanges } from '../../../shared/schedule';
 import type { CourseUnit, MaterialView, Semester } from '../../../shared/types';
 import { useSignedIn } from '../../context/SessionContext';
 import { useToast } from '../../context/ToastContext';
 import { api, errorMessage } from '../../lib/api';
 import { useApiData } from '../../lib/useApiData';
 import { UnitDocumentsList } from '../documents/Documents';
-import { Collapsible } from '../ui';
 import { ModuleCard } from './ModuleCard';
 
 const STATUS_LABEL: Record<Semester['status'], string> = {
@@ -35,16 +34,18 @@ export function StudentOverview({ onOpenModules, onOpenDocuments }: { onOpenModu
   );
   const credits = thisSemester.reduce((sum, u) => sum + u.credits, 0);
 
-  // Lectures that are still to come (or on now) are cards; ended ones tuck away in a dropdown.
+  // Only lectures still to come (or on now) are shown. Ended ones disappear, and the
+  // list refills by itself when the new week starts on Monday (Kampala time).
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000);
     return () => window.clearInterval(timer);
   }, []);
-  const { upcoming, ended } = useMemo(() => {
-    const isEnded = (u: CourseUnit) => lectureStatus(u.scheduleDay, u.startTime, u.endTime, now).label === 'Expired';
-    return { upcoming: thisSemester.filter((u) => !isEnded(u)), ended: thisSemester.filter(isEnded) };
-  }, [thisSemester, now]);
+  const upcoming = useMemo(
+    () => thisSemester.filter((u) => lectureStatus(u.scheduleDay, u.startTime, u.endTime, now).label !== 'Expired'),
+    [thisSemester, now]
+  );
+  const nextWeekStart = useMemo(() => new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000), [now]);
 
   return (
     <div className="space-y-5">
@@ -107,18 +108,31 @@ export function StudentOverview({ onOpenModules, onOpenDocuments }: { onOpenModu
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-slate-500 dark:text-slate-400 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 px-4 py-5 text-center">
-                No more lectures this week.
-              </p>
-            )}
-            {ended.length > 0 && (
-              <Collapsible alwaysOpen title="Ended this week" count={ended.length} hint="Lectures that have already taken place">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
-                  {ended.map((unit) => (
-                    <ModuleCard key={unit.id} unit={unit} compact />
-                  ))}
+              <>
+                <p className="text-sm text-slate-500 dark:text-slate-400 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 px-4 py-5 text-center">
+                  That’s all the lectures for this week. Next week’s lectures are below and open on their day.
+                </p>
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-2">Next week</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                    {thisSemester.map((unit) => (
+                      <article key={unit.id} aria-label={`${unit.code} ${unit.title}`} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5">
+                        <div className="text-[11px] font-inter tabular-nums text-slate-500 dark:text-slate-400">
+                          <span className="font-semibold text-slate-700 dark:text-slate-200">{unit.code}</span> · {unit.credits} Cr
+                        </div>
+                        <h4 className="text-sm font-semibold text-slate-900 dark:text-white leading-snug mt-0.5">{unit.title}</h4>
+                        <div className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                          <span className="font-inter tabular-nums">
+                            {unit.scheduleDay.slice(0, 3)} {dateThisWeek(unit.scheduleDay, nextWeekStart)} · {to12h(unit.startTime)}–{to12h(unit.endTime)}
+                          </span>
+                          {unit.room ? ` · ${unit.room}` : ''}
+                          <div className="truncate">{unit.lecturerName}</div>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
                 </div>
-              </Collapsible>
+              </>
             )}
           </div>
         )}
