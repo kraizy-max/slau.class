@@ -211,10 +211,51 @@ function AnswerSheet({ assessment, onClose, onSubmitted }: { assessment: Student
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
   const answerRef = useRef<HTMLTextAreaElement>(null);
   const text = answer ?? paper.data?.answerText ?? '';
   const editable = assessment.open && assessment.score === null;
   const loaded = Boolean(paper.data);
+  const draftKey = `slau-draft:${user.id}:${assessment.id}`;
+
+  // Typed answers are kept on this device as a draft, so closing the window or
+  // downloading the sheet never loses them. A draft is dropped once submitted.
+  useEffect(() => {
+    if (!loaded || !editable) return;
+    try {
+      const draft = window.localStorage.getItem(draftKey);
+      if (draft && draft !== (paper.data?.answerText ?? '')) {
+        setAnswer(draft);
+        setDraftSavedAt('restored');
+      }
+    } catch {
+      // Storage can be unavailable (private browsing); typing still works.
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded]);
+
+  useEffect(() => {
+    if (answer === null || !editable) return;
+    const t = window.setTimeout(() => {
+      try {
+        if (answer.trim()) window.localStorage.setItem(draftKey, answer);
+        else window.localStorage.removeItem(draftKey);
+        setDraftSavedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+      } catch {
+        setDraftSavedAt(null);
+      }
+    }, 500);
+    return () => window.clearTimeout(t);
+  }, [answer, draftKey, editable]);
+
+  const clearDraft = () => {
+    try {
+      window.localStorage.removeItem(draftKey);
+    } catch {
+      // ignore
+    }
+  };
 
   // Opening an assessment starts at the answer box: scrolled into view and ready to type.
   useEffect(() => {
@@ -238,6 +279,14 @@ function AnswerSheet({ assessment, onClose, onSubmitted }: { assessment: Student
 
   async function sendFile(file: File) {
     setError('');
+    if (!/\.(docx?|pdf)$/i.test(file.name)) {
+      setError('Upload a Word (.doc, .docx) or PDF file.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError('The limit is 10 MB per file.');
+      return;
+    }
     if (submitted && editsLeft === 1 && !window.confirm('This is your last chance to change your submission. Upload this file?')) return;
     setUploading(true);
     try {
@@ -264,6 +313,7 @@ function AnswerSheet({ assessment, onClose, onSubmitted }: { assessment: Student
     setSaving(true);
     try {
       await api.put(`/assessments/${assessment.id}/submission`, { answerText: text });
+      clearDraft();
       toast({ title: submitted ? 'Answers updated' : 'Answers submitted', message: `${assessment.unitCode}: ${assessment.title}`, tone: 'success' });
       onSubmitted();
       onClose();
@@ -306,7 +356,7 @@ function AnswerSheet({ assessment, onClose, onSubmitted }: { assessment: Student
           <div>
             <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1">
               <label htmlFor="answer" className="block text-xs font-semibold uppercase tracking-wider text-slate-500">Your answers</label>
-              <span className="text-[11px] text-slate-500">{assessment.allowCopyPaste ? 'Type your answers, or paste them in (allowed by your lecturer).' : 'Type your answers here. Pasting is turned off by your lecturer.'}</span>
+              <span className="text-[11px] text-slate-500">{draftSavedAt && editable ? (draftSavedAt === 'restored' ? 'Draft restored · ' : `Draft saved ${draftSavedAt} · `) : ''}{assessment.allowCopyPaste ? 'Type your answers, or paste them in (allowed by your lecturer).' : 'Type your answers here. Pasting is turned off by your lecturer.'}</span>
             </div>
             <textarea
               id="answer"
@@ -357,14 +407,33 @@ function AnswerSheet({ assessment, onClose, onSubmitted }: { assessment: Student
                 </button>
               </div>
               {editable && (
-                <div className="rounded-xl border-2 border-dashed border-[#9E0B1E]/40 bg-rose-50/40 dark:bg-rose-950/20 p-4 text-xs text-slate-700 dark:text-slate-200 space-y-2">
-                  <p className="flex items-center gap-1.5 font-semibold text-[#9E0B1E] dark:text-rose-300">
-                    <Upload className="w-4 h-4" /> Submit your completed answer sheet here
+                <label
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (!locked) setDragging(true);
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragging(false);
+                    const file = e.dataTransfer.files?.[0];
+                    if (file && !locked && !uploading) void sendFile(file);
+                  }}
+                  className={`block cursor-pointer rounded-xl border-2 border-dashed p-6 text-center text-xs transition ${
+                    dragging
+                      ? 'border-[#9E0B1E] bg-rose-100/70 dark:bg-rose-950/40'
+                      : 'border-[#9E0B1E]/40 bg-rose-50/40 dark:bg-rose-950/20 hover:bg-rose-50 dark:hover:bg-rose-950/30'
+                  } ${locked ? 'opacity-60 cursor-not-allowed' : ''}`}
+                >
+                  <Upload className="w-6 h-6 mx-auto text-[#9E0B1E] dark:text-rose-300" />
+                  <p className="mt-2 text-sm font-semibold text-[#9E0B1E] dark:text-rose-300">
+                    {uploading ? 'Uploading…' : dragging ? 'Drop the file to submit it' : 'Submit your completed answer sheet here'}
                   </p>
-                  <p>Word (.doc, .docx) or PDF, up to 10 MB.</p>
-                  {paper.data.fileName && <p>Last uploaded: <span className="font-semibold">{paper.data.fileName}</span></p>}
+                  <p className="mt-1 text-slate-600 dark:text-slate-300">Drag and drop the file here, or <span className="underline font-semibold">browse</span>. Word (.doc, .docx) or PDF, up to 10 MB.</p>
+                  {paper.data.fileName && <p className="mt-2 text-slate-600 dark:text-slate-300">Last uploaded: <span className="font-semibold">{paper.data.fileName}</span></p>}
                   <input
                     type="file"
+                    className="sr-only"
                     aria-label="Upload your completed answer sheet"
                     accept=".doc,.docx,.pdf"
                     disabled={uploading || locked}
@@ -374,8 +443,7 @@ function AnswerSheet({ assessment, onClose, onSubmitted }: { assessment: Student
                       if (file) void sendFile(file);
                     }}
                   />
-                  {uploading && <p>Uploading…</p>}
-                </div>
+                </label>
               )}
             </section>
           )}
