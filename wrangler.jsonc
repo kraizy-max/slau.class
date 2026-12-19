@@ -21,7 +21,6 @@
   // the Hono Worker first; every other path falls back to index.html so the
   // single-page app can handle it.
   "assets": {
-    "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
