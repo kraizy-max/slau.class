@@ -17,7 +17,7 @@ export function SettingsPanel() {
     brandName: settings.brandName,
     courseworkClearancePercent: String(settings.courseworkClearancePercent),
     examClearancePercent: String(settings.examClearancePercent),
-    zoomMinAttendancePercent: String(settings.zoomMinAttendancePercent),
+    meetMinAttendancePercent: String(settings.meetMinAttendancePercent),
     defaultTuitionFee: settings.defaultTuitionFee ? settings.defaultTuitionFee.toLocaleString('en-UG') : '',
   });
   const [saving, setSaving] = useState(false);
@@ -36,7 +36,7 @@ export function SettingsPanel() {
         brandName: form.brandName,
         courseworkClearancePercent: Number(form.courseworkClearancePercent),
         examClearancePercent: Number(form.examClearancePercent),
-        zoomMinAttendancePercent: Number(form.zoomMinAttendancePercent),
+        meetMinAttendancePercent: Number(form.meetMinAttendancePercent),
         defaultTuitionFee: Number(form.defaultTuitionFee.replace(/[^\d]/g, '') || 0),
       });
       setSettings(res.settings);
@@ -106,8 +106,8 @@ export function SettingsPanel() {
         <fieldset className="space-y-3">
           <legend className="text-sm font-semibold text-slate-900 dark:text-white">Online attendance</legend>
           <div className="sm:w-1/2">
-            <label className={label} htmlFor="s-zoom">Minimum time in a Zoom class to count as present (% of the session)</label>
-            <input id="s-zoom" inputMode="numeric" value={form.zoomMinAttendancePercent} onChange={(e) => set('zoomMinAttendancePercent', e.target.value)} className={`${input} font-inter`} />
+            <label className={label} htmlFor="s-meet">Minimum time in a Google Meet class to count as present (% of the session)</label>
+            <input id="s-meet" inputMode="numeric" value={form.meetMinAttendancePercent} onChange={(e) => set('meetMinAttendancePercent', e.target.value)} className={`${input} font-inter`} />
           </div>
         </fieldset>
 

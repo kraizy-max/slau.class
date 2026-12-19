@@ -1,7 +1,7 @@
 import { to12h } from '../../../shared/time';
 import { BookPlus, Link2, Link2Off, Pencil, Trash2, UserMinus, UserPlus, Users, Video } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { cleanZoomUrl, WEEK_DAYS, type WeekDay } from '../../../shared/schedule';
+import { cleanMeetUrl, WEEK_DAYS, type WeekDay } from '../../../shared/schedule';
 import type { CourseUnit, CourseUnitFormOptions, CourseUnitInput, EnrolledStudent, Semester } from '../../../shared/types';
 import { useSignedIn } from '../../context/SessionContext';
 import { useToast } from '../../context/ToastContext';
@@ -11,7 +11,7 @@ import { Dialog, FormError, inputClass, labelClass, primaryButton, secondaryButt
 
 /**
  * Administrators: every course unit, with full control (add, edit, assign the lecturer, delete).
- * Lecturers: the units they teach, read-only except for each unit's Zoom link.
+ * Lecturers: the units they teach, read-only except for each unit's Google Meet link.
  */
 export function CourseUnitsPanel() {
   const { user, settings } = useSignedIn();
@@ -28,7 +28,7 @@ export function CourseUnitsPanel() {
   const units = useApiData<{ units: CourseUnit[] }>(`/course-units?${query}`);
   const [editing, setEditing] = useState<CourseUnit | 'new' | null>(null);
   const [classList, setClassList] = useState<CourseUnit | null>(null);
-  const [zoomFor, setZoomFor] = useState<CourseUnit | null>(null);
+  const [meetFor, setMeetFor] = useState<CourseUnit | null>(null);
 
   async function remove(unit: CourseUnit) {
     if (!window.confirm(`Delete ${unit.code} — ${unit.title}?`)) return;
@@ -49,7 +49,7 @@ export function CourseUnitsPanel() {
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {isAdmin
               ? 'All course units. Add units, change their details, and choose the lecturer who teaches each one.'
-              : 'The units you teach, as set by the administration. You can add or change each unit’s Zoom meeting link.'}
+              : 'The units you teach, as set by the administration. You can add or change each unit’s Google Meet link.'}
           </p>
         </div>
         {isAdmin && (
@@ -89,7 +89,7 @@ export function CourseUnitsPanel() {
             <tr className="text-left text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
               <th className="px-4 py-3 font-semibold">Unit</th>
               <th className="px-4 py-3 font-semibold">When &amp; where</th>
-              <th className="px-4 py-3 font-semibold">Zoom</th>
+              <th className="px-4 py-3 font-semibold">Meet</th>
               {isAdmin && <th className="px-4 py-3 font-semibold">Lecturer</th>}
               <th className="px-4 py-3 font-semibold">Students</th>
               <th className="px-4 py-3" />
@@ -120,8 +120,8 @@ export function CourseUnitsPanel() {
                     <div className="text-slate-500 dark:text-slate-400">{u.room || 'Online only'}</div>
                   </td>
                   <td className="px-4 py-3 text-xs">
-                    {u.zoomUrl ? (
-                      <a href={u.zoomUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[#9E0B1E] dark:text-rose-400 hover:underline">
+                    {u.meetUrl ? (
+                      <a href={u.meetUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[#9E0B1E] dark:text-rose-400 hover:underline">
                         <Link2 className="w-3.5 h-3.5" /> Link set
                       </a>
                     ) : (
@@ -137,9 +137,9 @@ export function CourseUnitsPanel() {
                       <button type="button" onClick={() => setClassList(u)} className={smallButton}>
                         <Users className="w-3 h-3" /> Class list
                       </button>
-                      {!u.canEdit && u.canEditZoomLink && (
-                        <button type="button" onClick={() => setZoomFor(u)} className={smallButton}>
-                          <Video className="w-3 h-3" /> {u.zoomUrl ? 'Change Zoom link' : 'Set Zoom link'}
+                      {!u.canEdit && u.canEditMeetLink && (
+                        <button type="button" onClick={() => setMeetFor(u)} className={smallButton}>
+                          <Video className="w-3 h-3" /> {u.meetUrl ? 'Change Meet link' : 'Set Meet link'}
                         </button>
                       )}
                       {u.canEdit && (
@@ -174,12 +174,12 @@ export function CourseUnitsPanel() {
           }}
         />
       )}
-      {zoomFor && (
-        <ZoomLinkDialog
-          unit={zoomFor}
-          onClose={() => setZoomFor(null)}
+      {meetFor && (
+        <MeetLinkDialog
+          unit={meetFor}
+          onClose={() => setMeetFor(null)}
           onSaved={async () => {
-            setZoomFor(null);
+            setMeetFor(null);
             await units.reload();
           }}
         />
@@ -214,12 +214,12 @@ function UnitDialog({
     startTime: unit?.startTime ?? '09:00',
     endTime: unit?.endTime ?? '12:00',
     room: unit?.room ?? '',
-    zoomUrl: unit?.zoomUrl ?? '',
+    meetUrl: unit?.meetUrl ?? '',
     lecturerId: unit?.lecturerId ?? '',
   }));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const zoomProblem = form.zoomUrl.trim() !== '' && !cleanZoomUrl(form.zoomUrl);
+  const meetProblem = form.meetUrl.trim() !== '' && !cleanMeetUrl(form.meetUrl);
   const locked = Boolean(unit && unit.enrolledCount > 0);
 
   function set<K extends keyof CourseUnitInput>(key: K, value: CourseUnitInput[K]) {
@@ -229,7 +229,7 @@ function UnitDialog({
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
-    if (zoomProblem) return setError('The Zoom link must start with https:// and be on zoom.us.');
+    if (meetProblem) return setError('The Meet link must start with https://meet.google.com/.');
     setSaving(true);
     const body = { ...form, credits: Number(form.credits), lecturerId: isAdmin ? form.lecturerId : undefined };
     try {
@@ -309,18 +309,18 @@ function UnitDialog({
             <input id="u-room" value={form.room} onChange={(e) => set('room', e.target.value)} placeholder="Lab 3, or leave empty if online only" className={inputClass} />
           </div>
           <div>
-            <label className={labelClass} htmlFor="u-zoom">Zoom meeting link</label>
+            <label className={labelClass} htmlFor="u-meet">Google Meet link</label>
             <input
-              id="u-zoom"
+              id="u-meet"
               type="url"
-              value={form.zoomUrl}
-              onChange={(e) => set('zoomUrl', e.target.value)}
-              placeholder="https://us02web.zoom.us/j/…"
-              aria-invalid={zoomProblem}
-              className={`${inputClass} font-inter ${zoomProblem ? 'border-red-400 dark:border-red-700' : ''}`}
+              value={form.meetUrl}
+              onChange={(e) => set('meetUrl', e.target.value)}
+              placeholder="https://meet.google.com/abc-defg-hij"
+              aria-invalid={meetProblem}
+              className={`${inputClass} font-inter ${meetProblem ? 'border-red-400 dark:border-red-700' : ''}`}
             />
-            <p className={`text-[11px] mt-1 ${zoomProblem ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>
-              {zoomProblem ? 'Must be an https link on zoom.us.' : 'Registered students see a Join Zoom button during lecture hours.'}
+            <p className={`text-[11px] mt-1 ${meetProblem ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>
+              {meetProblem ? 'Must be a link like https://meet.google.com/abc-defg-hij.' : 'Registered students see a Join Meet button during lecture hours.'}
             </p>
           </div>
         </div>
@@ -432,20 +432,20 @@ function ClassListDialog({ unit, isAdmin, onClose, onChanged }: { unit: CourseUn
 }
 
 /** The one change a lecturer can make to a unit. */
-function ZoomLinkDialog({ unit, onClose, onSaved }: { unit: CourseUnit; onClose: () => void; onSaved: () => void }) {
+function MeetLinkDialog({ unit, onClose, onSaved }: { unit: CourseUnit; onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
-  const [link, setLink] = useState(unit.zoomUrl ?? '');
+  const [link, setLink] = useState(unit.meetUrl ?? '');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const problem = link.trim() !== '' && !cleanZoomUrl(link);
+  const problem = link.trim() !== '' && !cleanMeetUrl(link);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (problem) return setError('The Zoom link must start with https:// and be on zoom.us.');
+    if (problem) return setError('The Meet link must start with https://meet.google.com/.');
     setSaving(true);
     try {
-      await api.put(`/course-units/${unit.id}/zoom-link`, { zoomUrl: link.trim() });
-      toast({ title: link.trim() ? 'Zoom link saved' : 'Zoom link removed', message: unit.code, tone: 'success' });
+      await api.put(`/course-units/${unit.id}/meet-link`, { meetUrl: link.trim() });
+      toast({ title: link.trim() ? 'Meet link saved' : 'Meet link removed', message: unit.code, tone: 'success' });
       onSaved();
     } catch (err) {
       setError(errorMessage(err));
@@ -454,20 +454,20 @@ function ZoomLinkDialog({ unit, onClose, onSaved }: { unit: CourseUnit; onClose:
   }
 
   return (
-    <Dialog title={`Zoom link · ${unit.code}`} onClose={onClose}>
+    <Dialog title={`Google Meet link · ${unit.code}`} onClose={onClose}>
       <form onSubmit={handleSubmit} noValidate className="space-y-3">
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          {unit.title} · {unit.scheduleDay} <span className="font-inter">{to12h(unit.startTime)}–{to12h(unit.endTime)}</span>. Registered students see a Join Zoom button
+          {unit.title} · {unit.scheduleDay} <span className="font-inter">{to12h(unit.startTime)}–{to12h(unit.endTime)}</span>. Registered students see a Join Meet button
           during lecture hours.
         </p>
         <div>
-          <label className={labelClass} htmlFor="zoom-link">Zoom meeting link</label>
+          <label className={labelClass} htmlFor="meet-link">Google Meet link</label>
           <input
-            id="zoom-link"
+            id="meet-link"
             type="url"
             value={link}
             onChange={(e) => setLink(e.target.value)}
-            placeholder="https://us02web.zoom.us/j/…"
+            placeholder="https://meet.google.com/abc-defg-hij"
             aria-invalid={problem}
             className={`${inputClass} font-inter ${problem ? 'border-red-400 dark:border-red-700' : ''}`}
           />

@@ -69,7 +69,7 @@ export function DemoDataPanel() {
       <div>
         <h2 className="text-lg font-bold text-slate-900 dark:text-white">Demo data</h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Fills a test student’s account so every screen has something to show: 4 BAIT units with Zoom links, 6 weeks of attendance (some weeks
+          Fills a test student’s account so every screen has something to show: 4 BAIT units with Google Meet links, 6 weeks of attendance (some weeks
           high, some low), 2 marked coursework items, 1 upcoming exam, 3 lecture-note PDFs, and 2 verified payments plus 1 pending. Everything is
           tagged, so “Remove demo data” deletes only these records. No accounts are created or changed.
         </p>
@@ -115,7 +115,7 @@ export function DemoDataPanel() {
           </div>
         </div>
         <p className="text-[11px] text-slate-500">
-          Uses the active semester. The demo units are assigned to this lecturer, who can then set their Zoom links.
+          Uses the active semester. The demo units are assigned to this lecturer, who can then set their Google Meet links.
         </p>
         <FormError message={error} />
         <button type="submit" disabled={busy || !regNumber.trim() || !lecturerId} className={primaryButton}>

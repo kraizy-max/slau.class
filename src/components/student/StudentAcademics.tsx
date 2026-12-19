@@ -108,7 +108,7 @@ export function StudentAttendance() {
                     <td className={`py-2 pr-3 font-semibold ${STATUS_COLOUR[r.status]}`}>{ATTENDANCE_LABEL[r.status]}</td>
                     <td className="py-2 pr-3">
                       {SOURCE_LABEL[r.source]}
-                      {r.zoomMinutes !== null && <span className="text-slate-500"> · {r.zoomMinutes} min in Zoom</span>}
+                      {r.meetMinutes !== null && <span className="text-slate-500"> · {r.meetMinutes} min in Meet</span>}
                     </td>
                   </tr>
                 ))}

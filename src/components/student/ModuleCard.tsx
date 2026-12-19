@@ -6,7 +6,7 @@ import type { CourseUnit } from '../../../shared/types';
 
 /**
  * A registered module's card for this week's lecture. It ticks every second and
- * moves between Locked, Join Zoom and Expired on the scheduled hours. The card
+ * moves between Locked, Join Meet and Expired on the scheduled hours. The card
  * keeps to the essentials: what, when, where, and one action. `compact` is the
  * quiet one-line form used for lectures that have already ended.
  */
@@ -18,7 +18,7 @@ export function ModuleCard({ unit, footer, compact = false }: { unit: CourseUnit
   }, []);
 
   const status = useMemo(() => lectureStatus(unit.scheduleDay, unit.startTime, unit.endTime, now), [unit, now]);
-  const isLive = status.label === 'Join Zoom';
+  const isLive = status.label === 'Join Meet';
   const isExpired = status.label === 'Expired';
   const shortDay = unit.scheduleDay.slice(0, 3);
   const times = `${to12h(unit.startTime)}–${to12h(unit.endTime)}`;
@@ -83,19 +83,19 @@ export function ModuleCard({ unit, footer, compact = false }: { unit: CourseUnit
 
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-inter tabular-nums text-slate-600 dark:text-slate-300 truncate">{status.timerText}</span>
-        {!unit.zoomUrl ? (
+        {!unit.meetUrl ? (
           // No broken button when the lecturer has not added a link yet.
           <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
             <Link2Off className="w-3 h-3" /> No link yet
           </span>
         ) : isLive ? (
           <a
-            href={unit.zoomUrl}
+            href={unit.meetUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#9E0B1E] hover:bg-[#7F0918] text-white transition-colors whitespace-nowrap"
           >
-            <Video className="w-3.5 h-3.5" /> Join Zoom <ExternalLink className="w-3 h-3" />
+            <Video className="w-3.5 h-3.5" /> Join Meet <ExternalLink className="w-3 h-3" />
           </a>
         ) : null}
       </div>

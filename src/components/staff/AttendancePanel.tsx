@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { attended, ATTENDANCE_LABEL, ATTENDANCE_STATUSES, SOURCE_LABEL, type AttendanceSource, type AttendanceStatus } from '../../../shared/academics';
 import { dateThisWeek, kampalaToday, type WeekDay } from '../../../shared/schedule';
 import type { AttendanceEntryInput, AttendanceRecordView, ClassSessionSummary, CourseUnit, Register } from '../../../shared/types';
-import { matchParticipants, parseZoomReport, type ZoomParticipant } from '../../../shared/zoomReport';
+import { matchParticipants, parseMeetReport, type MeetParticipant } from '../../../shared/meetReport';
 import { useToast } from '../../context/ToastContext';
 import { api, errorMessage } from '../../lib/api';
 import { useApiData } from '../../lib/useApiData';
@@ -15,8 +15,8 @@ import { UnitPicker, useStaffUnits } from './UnitPicker';
 interface Draft {
   status: AttendanceStatus | null;
   source: AttendanceSource;
-  zoomMinutes: number | null;
-  zoomName: string | null;
+  meetMinutes: number | null;
+  meetName: string | null;
   note: string;
 }
 
@@ -38,7 +38,7 @@ export function AttendancePanel() {
       <div>
         <h2 className="text-lg font-bold text-slate-900 dark:text-white">Attendance</h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          For online classes, import the Zoom participant report to pre-fill the register; for physical classes, mark it by hand. Review, then save.
+          For online classes, import the Google Meet attendance report to pre-fill the register; for physical classes, mark it by hand. Review, then save.
         </p>
       </div>
       {units.error && <p className="text-sm text-red-700 dark:text-red-300">{units.error}</p>}
@@ -101,7 +101,7 @@ function RegisterEditor({ unit, date, onSaved }: { unit: CourseUnit; date: strin
   const toast = useToast();
   const register = useApiData<Register>(`/course-units/${unit.id}/register/${date}`);
   const [drafts, setDrafts] = useState<Map<string, Draft>>(new Map());
-  const [unmatched, setUnmatched] = useState<ZoomParticipant[]>([]);
+  const [unmatched, setUnmatched] = useState<MeetParticipant[]>([]);
   const [importedAt, setImportedAt] = useState<string | null>(null);
   const [importInfo, setImportInfo] = useState('');
   const [saving, setSaving] = useState(false);
@@ -113,14 +113,14 @@ function RegisterEditor({ unit, date, onSaved }: { unit: CourseUnit; date: strin
       new Map(
         register.data.rows.map((r) => [
           r.studentId,
-          { status: r.status, source: r.source ?? 'manual', zoomMinutes: r.zoomMinutes, zoomName: r.zoomName, note: r.note ?? '' },
+          { status: r.status, source: r.source ?? 'manual', meetMinutes: r.meetMinutes, meetName: r.meetName, note: r.note ?? '' },
         ])
       )
     );
   }, [register.data]);
 
   const rows = register.data?.rows ?? [];
-  const minimum = register.data?.zoomMinimumMinutes ?? 0;
+  const minimum = register.data?.meetMinimumMinutes ?? 0;
   const unmarked = rows.filter((r) => !drafts.get(r.studentId)?.status).length;
   const presentCount = rows.filter((r) => {
     const s = drafts.get(r.studentId)?.status;
@@ -135,8 +135,8 @@ function RegisterEditor({ unit, date, onSaved }: { unit: CourseUnit; date: strin
     });
   }
 
-  function applyZoom(studentId: string, p: ZoomParticipant) {
-    update(studentId, { status: p.minutes >= minimum ? 'present' : 'absent', source: 'zoom_report', zoomMinutes: p.minutes, zoomName: p.name });
+  function applyMeet(studentId: string, p: MeetParticipant) {
+    update(studentId, { status: p.minutes >= minimum ? 'present' : 'absent', source: 'meet_report', meetMinutes: p.minutes, meetName: p.name });
   }
 
   async function importCsv(e: ChangeEvent<HTMLInputElement>) {
@@ -144,7 +144,7 @@ function RegisterEditor({ unit, date, onSaved }: { unit: CourseUnit; date: strin
     e.target.value = '';
     if (!file) return;
     try {
-      const { participants } = parseZoomReport(await file.text());
+      const { participants } = parseMeetReport(await file.text());
       const { matches, unmatched: left } = matchParticipants(
         participants,
         rows.map((r) => ({ id: r.studentId, displayName: r.displayName, email: r.email }))
@@ -160,11 +160,11 @@ function RegisterEditor({ unit, date, onSaved }: { unit: CourseUnit; date: strin
               ? {
                   ...(prev.get(r.studentId) as Draft),
                   status: match.participant.minutes >= minimum ? 'present' : 'absent',
-                  source: 'zoom_report',
-                  zoomMinutes: match.participant.minutes,
-                  zoomName: match.participant.name,
+                  source: 'meet_report',
+                  meetMinutes: match.participant.minutes,
+                  meetName: match.participant.name,
                 }
-              : { ...(prev.get(r.studentId) as Draft), status: 'absent', source: 'zoom_report', zoomMinutes: 0, zoomName: null }
+              : { ...(prev.get(r.studentId) as Draft), status: 'absent', source: 'meet_report', meetMinutes: 0, meetName: null }
           );
         }
         return next;
@@ -184,11 +184,11 @@ function RegisterEditor({ unit, date, onSaved }: { unit: CourseUnit; date: strin
     setSaving(true);
     const entries: AttendanceEntryInput[] = rows.map((r) => {
       const d = drafts.get(r.studentId)!;
-      return { studentId: r.studentId, status: d.status!, source: d.source, zoomMinutes: d.zoomMinutes, zoomName: d.zoomName, note: d.note || undefined };
+      return { studentId: r.studentId, status: d.status!, source: d.source, meetMinutes: d.meetMinutes, meetName: d.meetName, note: d.note || undefined };
     });
     try {
       const res = await api.put<{ presentCount: number; total: number; absenceSummaries: number }>(`/course-units/${unit.id}/register/${date}`, {
-        zoomImportedAt: importedAt,
+        meetImportedAt: importedAt,
         entries,
       });
       toast({
@@ -218,18 +218,18 @@ function RegisterEditor({ unit, date, onSaved }: { unit: CourseUnit; date: strin
             {reg.session
               ? `Saved ${new Date(reg.session.savedAt).toLocaleString('en-UG', { dateStyle: 'medium', timeStyle: 'short', hour12: true })} by ${reg.session.savedByName ?? '—'} (${SOURCE_LABEL[reg.session.source]}).`
               : 'Not saved yet.'}{' '}
-            Zoom minimum: <span className="font-inter">{minimum}</span> minutes.
+            Meet minimum: <span className="font-inter">{minimum}</span> minutes.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={(e) => void importCsv(e)} className="hidden" />
           <button type="button" onClick={() => fileRef.current?.click()} disabled={!rows.length} className={secondaryButton}>
-            <FileUp className="w-4 h-4" /> Import Zoom participant report (CSV)
+            <FileUp className="w-4 h-4" /> Import Google Meet attendance report (CSV)
           </button>
           <button
             type="button"
             disabled={!rows.length}
-            onClick={() => rows.forEach((r) => update(r.studentId, { status: 'present', source: 'manual', zoomMinutes: null, zoomName: null }))}
+            onClick={() => rows.forEach((r) => update(r.studentId, { status: 'present', source: 'manual', meetMinutes: null, meetName: null }))}
             className={secondaryButton}
           >
             <CheckCheck className="w-4 h-4" /> Mark all present
@@ -252,7 +252,7 @@ function RegisterEditor({ unit, date, onSaved }: { unit: CourseUnit; date: strin
                   aria-label={`Match ${p.name} to a student`}
                   onChange={(e) => {
                     if (!e.target.value) return;
-                    applyZoom(e.target.value, p);
+                    applyMeet(e.target.value, p);
                     setUnmatched((list) => list.filter((x) => x !== p));
                   }}
                   className={`${inputClass} w-auto py-1 text-xs`}
@@ -281,7 +281,7 @@ function RegisterEditor({ unit, date, onSaved }: { unit: CourseUnit; date: strin
             <thead>
               <tr className="text-left text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                 <th className="py-2 pr-3 font-semibold">Student</th>
-                <th className="py-2 pr-3 font-semibold">In Zoom</th>
+                <th className="py-2 pr-3 font-semibold">In Meet</th>
                 <th className="py-2 pr-3 font-semibold">Status</th>
                 <th className="py-2 pr-3 font-semibold">Source</th>
                 <th className="py-2 font-semibold">Note</th>
@@ -298,9 +298,9 @@ function RegisterEditor({ unit, date, onSaved }: { unit: CourseUnit; date: strin
                       <div className="text-[11px] font-inter text-slate-500">{r.regNumber}</div>
                     </td>
                     <td className="py-2 pr-3 text-xs font-inter">
-                      {d.zoomMinutes !== null ? (
-                        <span className={d.zoomMinutes >= minimum ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}>
-                          {d.zoomMinutes} min
+                      {d.meetMinutes !== null ? (
+                        <span className={d.meetMinutes >= minimum ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}>
+                          {d.meetMinutes} min
                         </span>
                       ) : (
                         '—'
@@ -369,7 +369,7 @@ function StudentHistories({ records }: { records: AttendanceRecordView[] }) {
               </span>
               <span className={`font-inter font-semibold ${rate < 50 ? 'text-red-600' : rate < 80 ? 'text-amber-700' : 'text-emerald-700'}`}>{rate}%</span>
               <span className="text-slate-500 hidden sm:inline">
-                {list.length} classes · {list.filter((r) => r.source === 'zoom_report').length} from Zoom
+                {list.length} classes · {list.filter((r) => r.source === 'meet_report').length} from Meet
               </span>
               <button type="button" onClick={() => setOpen(studentId)} className={smallButton}>
                 <History className="w-3 h-3" /> History
@@ -390,7 +390,7 @@ function StudentHistories({ records }: { records: AttendanceRecordView[] }) {
                   <span className="font-semibold">{ATTENDANCE_LABEL[r.status]}</span>
                   <span className="text-slate-500 text-right">
                     {SOURCE_LABEL[r.source]}
-                    {r.zoomMinutes !== null ? ` · ${r.zoomMinutes} min` : ''}
+                    {r.meetMinutes !== null ? ` · ${r.meetMinutes} min` : ''}
                   </span>
                 </li>
               ))}
