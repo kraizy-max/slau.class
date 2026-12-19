@@ -22,7 +22,6 @@
     "@fontsource-variable/public-sans": "^5.3.1",
     "hono": "^5.0.3",
     "jspdf": "^4.2.1",
-    "pdf-lib": "^1.17.1",
     "lucide-react": "^1.92.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
