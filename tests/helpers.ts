@@ -107,7 +107,7 @@ export async function createUnitFor(lecturerId: string, overrides: Record<string
     startTime: '09:00',
     endTime: '12:00',
     room: 'Lab 1',
-    zoomUrl: 'https://zoom.us/j/1',
+    meetUrl: 'https://meet.google.com/abc-defg-hij',
     lecturerId,
     ...overrides,
   });

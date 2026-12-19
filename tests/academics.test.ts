@@ -26,26 +26,26 @@ async function pay(admin: Client, regNumber: string, amount: number) {
 }
 
 describe('issue 2: attendance registers', () => {
-  it('saves a Zoom-report register with its source, who saved it, and a held-session record', async () => {
+  it('saves a Meet-report register with its source, who saved it, and a held-session record', async () => {
     const { lecturer, student, unit, studentUser } = await classroom();
     const register = (await (await lecturer.get(`/api/course-units/${unit.id}/register/2026-12-14`)).json()) as Register;
     expect(register.rows.map((r) => r.studentId)).toContain(studentUser.id);
-    expect(register.zoomMinimumMinutes).toBe(90); // 50% of 180 minutes
+    expect(register.meetMinimumMinutes).toBe(90); // 50% of 180 minutes
 
     const saved = await lecturer.request('PUT', `/api/course-units/${unit.id}/register/2026-12-14`, {
-      zoomImportedAt: new Date().toISOString(),
-      entries: [{ studentId: studentUser.id, status: 'present', source: 'zoom_report', zoomMinutes: 171, zoomName: 'Kasule Ismail' }],
+      meetImportedAt: new Date().toISOString(),
+      entries: [{ studentId: studentUser.id, status: 'present', source: 'meet_report', meetMinutes: 171, meetName: 'Kasule Ismail' }],
     });
     expect(saved.status).toBe(200);
 
     const sessions = (await (await lecturer.get(`/api/course-units/${unit.id}/sessions`)).json()) as {
-      sessions: Array<{ sessionDate: string; source: string; presentCount: number; savedByName: string; zoomImportedAt: string | null }>;
+      sessions: Array<{ sessionDate: string; source: string; presentCount: number; savedByName: string; meetImportedAt: string | null }>;
     };
-    expect(sessions.sessions[0]).toMatchObject({ sessionDate: '2026-12-14', source: 'zoom_report', presentCount: 1 });
-    expect(sessions.sessions[0].zoomImportedAt).not.toBeNull();
+    expect(sessions.sessions[0]).toMatchObject({ sessionDate: '2026-12-14', source: 'meet_report', presentCount: 1 });
+    expect(sessions.sessions[0].meetImportedAt).not.toBeNull();
 
-    const mine = (await (await student.get('/api/attendance/me')).json()) as { records: Array<{ source: string; status: string; zoomMinutes: number }> };
-    expect(mine.records[0]).toMatchObject({ source: 'zoom_report', status: 'present', zoomMinutes: 171 });
+    const mine = (await (await student.get('/api/attendance/me')).json()) as { records: Array<{ source: string; status: string; meetMinutes: number }> };
+    expect(mine.records[0]).toMatchObject({ source: 'meet_report', status: 'present', meetMinutes: 171 });
   });
 
   it('an absence creates one catch-up summary, even if the register is saved again', async () => {

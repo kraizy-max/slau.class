@@ -8,7 +8,7 @@ let counter = 0;
 async function classroom() {
   counter += 1;
   const { client: lecturer, user: lecturerUser } = await signedIn('lecturer');
-  const unit = await createUnitFor(lecturerUser.id, { code: `BAIT${6000 + counter}`, title: 'Networks', scheduleDay: 'Wednesday', startTime: '14:00', endTime: '17:00', room: 'Lab 2', zoomUrl: '' });
+  const unit = await createUnitFor(lecturerUser.id, { code: `BAIT${6000 + counter}`, title: 'Networks', scheduleDay: 'Wednesday', startTime: '14:00', endTime: '17:00', room: 'Lab 2', meetUrl: '' });
   const { client: student, user: studentUser } = await signedIn('student');
   await student.post('/api/enrollments', { courseUnitIds: [unit.id] });
   return { lecturer, lecturerUser, student, studentUser, unit };

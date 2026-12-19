@@ -3,17 +3,17 @@
 // Rules enforced here, on the server:
 // - Only administrators create, edit or delete course units, and they decide
 //   which lecturer teaches each one. A lecturer can teach any number of units.
-// - A lecturer can change exactly one thing: the Zoom link of a unit they teach.
-// - Zoom links must be https on zoom.us or a zoom.us subdomain (issue 3).
+// - A lecturer can change exactly one thing: the Google Meet link of a unit they teach.
+// - Meet links must be https on meet.google.com (for example https://meet.google.com/abc-defg-hij).
 // - Students see units of their own programme, register and drop only while the
-//   semester is open, and receive a unit's Zoom link only once registered.
+//   semester is open, and receive a unit's Meet link only once registered.
 // - A unit with registered students cannot be deleted or moved to another
 //   programme or semester, so no registration is lost.
 
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { normaliseRegNumber } from '../../shared/programmes';
-import { cleanZoomUrl, isClockTime, semesterAcceptsChanges, semesterStatus, WEEK_DAYS } from '../../shared/schedule';
+import { cleanMeetUrl, isClockTime, semesterAcceptsChanges, semesterStatus, WEEK_DAYS } from '../../shared/schedule';
 import type { CourseUnit, CourseUnitFormOptions, EnrolledStudent, SessionUser } from '../../shared/types';
 import type { AppEnv } from '../env';
 import { ApiError, nowIso, readJson } from '../lib/http';
@@ -39,7 +39,7 @@ interface UnitRow {
   start_time: string;
   end_time: string;
   room: string;
-  zoom_url: string | null;
+  meet_url: string | null;
   lecturer_id: string;
   lecturer_name: string;
   enrolled_count: number;
@@ -73,13 +73,13 @@ function toUnit(row: UnitRow, viewer: SessionUser): CourseUnit {
     startTime: row.start_time,
     endTime: row.end_time,
     room: row.room,
-    zoomUrl: canSeeLink ? row.zoom_url : null,
+    meetUrl: canSeeLink ? row.meet_url : null,
     lecturerId: row.lecturer_id,
     lecturerName: row.lecturer_name,
     enrolledCount: row.enrolled_count,
     enrolled,
     canEdit: viewer.role === 'admin',
-    canEditZoomLink: viewer.role === 'admin' || (viewer.role === 'lecturer' && row.lecturer_id === viewer.id),
+    canEditMeetLink: viewer.role === 'admin' || (viewer.role === 'lecturer' && row.lecturer_id === viewer.id),
   };
 }
 
@@ -100,18 +100,18 @@ async function activeLecturer(db: D1Database, lecturerId: string | undefined): P
   return lecturerId;
 }
 
-const zoomLink = z
+const meetLink = z
   .string()
   .trim()
   .max(500)
   .default('')
   .transform((v, ctx) => {
     if (!v) return null;
-    const cleaned = cleanZoomUrl(v);
+    const cleaned = cleanMeetUrl(v);
     if (!cleaned) {
       ctx.addIssue({
         code: 'custom',
-        message: 'The Zoom link must start with https:// and be on zoom.us (for example https://us02web.zoom.us/j/…).',
+        message: 'The Meet link must start with https://meet.google.com/ (for example https://meet.google.com/abc-defg-hij).',
       });
       return z.NEVER;
     }
@@ -192,7 +192,7 @@ const unitSchema = z
     startTime: z.string().refine(isClockTime, 'Use a start time like 09:00.'),
     endTime: z.string().refine(isClockTime, 'Use an end time like 12:00.'),
     room: z.string().trim().max(64).default(''),
-    zoomUrl: zoomLink,
+    meetUrl: meetLink,
     lecturerId: z.string().max(64).optional(),
   })
   .refine((v) => v.endTime > v.startTime, { path: ['endTime'], message: 'The lecture must end after it starts.' });
@@ -222,11 +222,11 @@ courses.post('/', requireRole('admin'), async (c) => {
   try {
     await c.env.DB.prepare(
       `INSERT INTO course_units (id, code, title, programme_code, semester_id, credits, schedule_day, start_time,
-         end_time, room, zoom_url, lecturer_id, created_by, created_at, updated_at)
+         end_time, room, meet_url, lecturer_id, created_by, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(id, input.code, input.title, input.programmeCode, input.semesterId, input.credits, input.scheduleDay,
-        input.startTime, input.endTime, input.room, input.zoomUrl, lecturerId, viewer.id, now, now)
+        input.startTime, input.endTime, input.room, input.meetUrl, lecturerId, viewer.id, now, now)
       .run();
   } catch (err) {
     if (duplicateUnit(err)) throw new ApiError(409, `${input.programmeCode} already has ${input.code} in that semester.`, 'duplicate');
@@ -253,10 +253,10 @@ courses.patch('/:id', requireRole('admin'), async (c) => {
   try {
     await c.env.DB.prepare(
       `UPDATE course_units SET code = ?, title = ?, programme_code = ?, semester_id = ?, credits = ?, schedule_day = ?,
-         start_time = ?, end_time = ?, room = ?, zoom_url = ?, lecturer_id = ?, updated_at = ? WHERE id = ?`
+         start_time = ?, end_time = ?, room = ?, meet_url = ?, lecturer_id = ?, updated_at = ? WHERE id = ?`
     )
       .bind(input.code, input.title, input.programmeCode, input.semesterId, input.credits, input.scheduleDay,
-        input.startTime, input.endTime, input.room, input.zoomUrl, lecturerId, nowIso(), existing.id)
+        input.startTime, input.endTime, input.room, input.meetUrl, lecturerId, nowIso(), existing.id)
       .run();
   } catch (err) {
     if (duplicateUnit(err)) throw new ApiError(409, `${input.programmeCode} already has ${input.code} in that semester.`, 'duplicate');
@@ -277,16 +277,16 @@ courses.put('/:id/lecturer', requireRole('admin'), async (c) => {
   return c.json({ unit: toUnit((await loadUnit(c.env.DB, existing.id, viewer))!, viewer) });
 });
 
-/** The one change a lecturer can make: the Zoom link of a unit they teach. Empty removes it. */
-courses.put('/:id/zoom-link', requireRole('lecturer', 'admin'), async (c) => {
+/** The one change a lecturer can make: the Google Meet link of a unit they teach. Empty removes it. */
+courses.put('/:id/meet-link', requireRole('lecturer', 'admin'), async (c) => {
   const viewer = signedInUser(c);
   const existing = await mustLoadUnit(c.env.DB, c.req.param('id'), viewer);
   if (viewer.role !== 'admin' && existing.lecturer_id !== viewer.id) {
-    throw new ApiError(403, 'You can only set the Zoom link for units you teach.', 'forbidden');
+    throw new ApiError(403, 'You can only set the Meet link for units you teach.', 'forbidden');
   }
-  const { zoomUrl } = await readJson(c, z.object({ zoomUrl: zoomLink }));
-  await c.env.DB.prepare('UPDATE course_units SET zoom_url = ?, updated_at = ? WHERE id = ?').bind(zoomUrl, nowIso(), existing.id).run();
-  await audit(c.env.DB, viewer.id, 'unit.zoom_link', { type: 'course_unit', id: existing.id });
+  const { meetUrl } = await readJson(c, z.object({ meetUrl: meetLink }));
+  await c.env.DB.prepare('UPDATE course_units SET meet_url = ?, updated_at = ? WHERE id = ?').bind(meetUrl, nowIso(), existing.id).run();
+  await audit(c.env.DB, viewer.id, 'unit.meet_link', { type: 'course_unit', id: existing.id });
   return c.json({ unit: toUnit((await loadUnit(c.env.DB, existing.id, viewer))!, viewer) });
 });
 

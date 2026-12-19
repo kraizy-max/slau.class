@@ -26,7 +26,7 @@ describe('issue 6: demo data', () => {
     const semesterId = (await env.DB.prepare('SELECT id FROM semesters WHERE is_active = 1').first<{ id: string }>())!.id;
     const real = await admin.post('/api/course-units', {
       code: 'BAIT1201', title: 'Real unit', programmeCode: 'BAIT', semesterId, credits: 3,
-      scheduleDay: 'Friday', startTime: '09:00', endTime: '11:00', room: 'Hall', zoomUrl: '', lecturerId: lecturer.id,
+      scheduleDay: 'Friday', startTime: '09:00', endTime: '11:00', room: 'Hall', meetUrl: '', lecturerId: lecturer.id,
     });
     const realUnit = ((await real.json()) as { unit: CourseUnit }).unit;
     await student.post('/api/enrollments', { courseUnitIds: [realUnit.id] });
@@ -43,7 +43,7 @@ describe('issue 6: demo data', () => {
     // What the student sees.
     const units = ((await (await student.get('/api/course-units')).json()) as { units: CourseUnit[] }).units.filter((u) => u.id.startsWith('demo-'));
     expect(units).toHaveLength(4);
-    expect(units.every((u) => u.enrolled && u.zoomUrl?.startsWith('https://zoom.us/j/') && u.room)).toBe(true);
+    expect(units.every((u) => u.enrolled && u.meetUrl?.startsWith('https://meet.google.com/') && u.room)).toBe(true);
 
     const attendance = ((await (await student.get('/api/attendance/me')).json()) as { records: AttendanceRecordView[] }).records;
     const byWeek = new Map<number, { total: number; present: number }>();

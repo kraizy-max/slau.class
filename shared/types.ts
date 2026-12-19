@@ -38,7 +38,7 @@ export interface PortalSettings {
   activeSemesterId: string | null;
   courseworkClearancePercent: number;
   examClearancePercent: number;
-  zoomMinAttendancePercent: number;
+  meetMinAttendancePercent: number;
   maxUploadMb: number;
   /** UGX charged per semester when a student has no fee of their own; 0 = not set. */
   defaultTuitionFee: number;
@@ -86,7 +86,7 @@ export interface CourseUnit {
   endTime: string;
   room: string;
   /** Students only receive this for units they are enrolled in. */
-  zoomUrl: string | null;
+  meetUrl: string | null;
   lecturerId: string;
   lecturerName: string;
   enrolledCount: number;
@@ -94,8 +94,8 @@ export interface CourseUnit {
   enrolled: boolean;
   /** Administrators only: may edit, delete or reassign this unit. */
   canEdit: boolean;
-  /** Administrators, and the unit's own lecturer: may set its Zoom link. */
-  canEditZoomLink: boolean;
+  /** Administrators, and the unit's own lecturer: may set its Google Meet link. */
+  canEditMeetLink: boolean;
 }
 
 export interface CourseUnitInput {
@@ -108,7 +108,7 @@ export interface CourseUnitInput {
   startTime: string;
   endTime: string;
   room: string;
-  zoomUrl: string;
+  meetUrl: string;
   lecturerId?: string;
 }
 
@@ -242,7 +242,7 @@ export interface ClassSessionSummary {
   sessionDate: string;
   weekNumber: number;
   source: AttendanceSource;
-  zoomImportedAt: string | null;
+  meetImportedAt: string | null;
   presentCount: number;
   totalCount: number;
   savedByName: string | null;
@@ -256,8 +256,8 @@ export interface RegisterRow {
   email: string | null;
   status: AttendanceStatus | null;
   source: AttendanceSource | null;
-  zoomMinutes: number | null;
-  zoomName: string | null;
+  meetMinutes: number | null;
+  meetName: string | null;
   note: string | null;
 }
 
@@ -266,8 +266,8 @@ export interface Register {
   sessionDate: string;
   weekNumber: number;
   session: ClassSessionSummary | null;
-  /** Minutes in the Zoom meeting needed to count as present (setting × session length). */
-  zoomMinimumMinutes: number;
+  /** Minutes in the Google Meet call needed to count as present (setting × session length). */
+  meetMinimumMinutes: number;
   rows: RegisterRow[];
 }
 
@@ -275,8 +275,8 @@ export interface AttendanceEntryInput {
   studentId: string;
   status: AttendanceStatus;
   source: AttendanceSource;
-  zoomMinutes?: number | null;
-  zoomName?: string | null;
+  meetMinutes?: number | null;
+  meetName?: string | null;
   note?: string;
 }
 
@@ -292,7 +292,7 @@ export interface AttendanceRecordView {
   weekNumber: number;
   status: AttendanceStatus;
   source: AttendanceSource;
-  zoomMinutes: number | null;
+  meetMinutes: number | null;
   savedByName: string | null;
   savedAt: string;
 }

@@ -1,6 +1,6 @@
 // Demo data (issue 6). Administrator-only.
 //
-// Loads, for BAIT in the active semester: 4 course units with Zoom links,
+// Loads, for BAIT in the active semester: 4 course units with Google Meet links,
 // day, time and room; the chosen student registered in all 4; 6 weeks of
 // classes with mixed attendance; 2 published coursework items with marks;
 // 1 upcoming exam; 3 lecture-note PDFs (in R2); 2 verified payments and 1
@@ -25,10 +25,10 @@ export const demoRoutes = new Hono<AppEnv>();
 demoRoutes.use(requireRole('admin'));
 
 const UNITS: Array<{ n: number; code: string; title: string; day: WeekDay; start: string; end: string; room: string; credits: number; meeting: string }> = [
-  { n: 1, code: 'BAIT9901', title: 'Software Engineering (demo)', day: 'Monday', start: '09:00', end: '12:00', room: 'Lab 3', credits: 4, meeting: '93125550101' },
-  { n: 2, code: 'BAIT9902', title: 'Database Systems (demo)', day: 'Tuesday', start: '14:00', end: '17:00', room: 'Lab 1', credits: 4, meeting: '93125550102' },
-  { n: 3, code: 'BAIT9903', title: 'Computer Networks (demo)', day: 'Wednesday', start: '09:00', end: '11:00', room: 'Room 204', credits: 3, meeting: '93125550103' },
-  { n: 4, code: 'BAIT9904', title: 'Web Application Development (demo)', day: 'Thursday', start: '14:00', end: '16:00', room: 'Lab 2', credits: 3, meeting: '93125550104' },
+  { n: 1, code: 'BAIT9901', title: 'Software Engineering (demo)', day: 'Monday', start: '09:00', end: '12:00', room: 'Lab 3', credits: 4, meeting: 'sle-demo-mon' },
+  { n: 2, code: 'BAIT9902', title: 'Database Systems (demo)', day: 'Tuesday', start: '14:00', end: '17:00', room: 'Lab 1', credits: 4, meeting: 'dbs-demo-tue' },
+  { n: 3, code: 'BAIT9903', title: 'Computer Networks (demo)', day: 'Wednesday', start: '09:00', end: '11:00', room: 'Room 204', credits: 3, meeting: 'net-demo-wed' },
+  { n: 4, code: 'BAIT9904', title: 'Web Application Development (demo)', day: 'Thursday', start: '14:00', end: '16:00', room: 'Lab 2', credits: 3, meeting: 'web-demo-thu' },
 ];
 
 // Classes attended per week, out of 4: weeks above 80% and weeks below 50%.
@@ -131,9 +131,9 @@ demoRoutes.post('/demo', async (c) => {
   for (const u of UNITS) {
     const unitId = `demo-unit-${u.n}`;
     ignore(
-      `INSERT INTO course_units (id, code, title, programme_code, semester_id, credits, schedule_day, start_time, end_time, room, zoom_url, lecturer_id, is_demo, created_by, created_at, updated_at)
+      `INSERT INTO course_units (id, code, title, programme_code, semester_id, credits, schedule_day, start_time, end_time, room, meet_url, lecturer_id, is_demo, created_by, created_at, updated_at)
        VALUES (?, ?, ?, 'BAIT', ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?) ON CONFLICT DO NOTHING`,
-      unitId, u.code, u.title, semester.id, u.credits, u.day, u.start, u.end, u.room, `https://zoom.us/j/${u.meeting}`, lecturer.id, admin.id, now, now
+      unitId, u.code, u.title, semester.id, u.credits, u.day, u.start, u.end, u.room, `https://meet.google.com/${u.meeting}`, lecturer.id, admin.id, now, now
     );
     ignore(
       `INSERT INTO enrollments (student_id, course_unit_id, status, enrolled_at, changed_by, is_demo) VALUES (?, ?, 'enrolled', ?, ?, 1) ON CONFLICT DO NOTHING`,
@@ -146,17 +146,17 @@ demoRoutes.post('/demo', async (c) => {
       const date = addDays(latest, -7 * (5 - w));
       const sessionId = `demo-session-${u.n}-${w + 1}`;
       const present = u.n <= ATTENDED_PER_WEEK[w];
-      const fromZoom = u.n % 2 === 1; // half the units online (Zoom report), half physical (manual)
+      const fromMeet = u.n % 2 === 1; // half the units online (Meet report), half physical (manual)
       ignore(
-        `INSERT INTO class_sessions (id, course_unit_id, session_date, week_number, source, zoom_imported_at, present_count, total_count, saved_by, saved_at, is_demo)
+        `INSERT INTO class_sessions (id, course_unit_id, session_date, week_number, source, meet_imported_at, present_count, total_count, saved_by, saved_at, is_demo)
          VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 1) ON CONFLICT DO NOTHING`,
-        sessionId, unitId, date, teachingWeek(date, semester.start_date), fromZoom ? 'zoom_report' : 'manual', fromZoom ? now : null, present ? 1 : 0, lecturer.id, now
+        sessionId, unitId, date, teachingWeek(date, semester.start_date), fromMeet ? 'meet_report' : 'manual', fromMeet ? now : null, present ? 1 : 0, lecturer.id, now
       );
       ignore(
-        `INSERT INTO attendance (session_id, student_id, status, source, zoom_minutes, zoom_name, saved_by, saved_at, is_demo)
+        `INSERT INTO attendance (session_id, student_id, status, source, meet_minutes, meet_name, saved_by, saved_at, is_demo)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1) ON CONFLICT DO NOTHING`,
-        sessionId, student.id, present ? 'present' : 'absent', fromZoom ? 'zoom_report' : 'manual',
-        fromZoom ? (present ? 150 : 12) : null, fromZoom && present ? student.display_name : null, lecturer.id, now
+        sessionId, student.id, present ? 'present' : 'absent', fromMeet ? 'meet_report' : 'manual',
+        fromMeet ? (present ? 150 : 12) : null, fromMeet && present ? student.display_name : null, lecturer.id, now
       );
       if (!present) {
         ignore(

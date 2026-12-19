@@ -304,7 +304,7 @@ const settingsSchema = z
     brandName: z.string().trim().min(2).max(80),
     courseworkClearancePercent: PERCENT,
     examClearancePercent: PERCENT,
-    zoomMinAttendancePercent: PERCENT,
+    meetMinAttendancePercent: PERCENT,
     defaultTuitionFee: z.number().int('Use a whole number of shillings.').min(0).max(100_000_000),
   })
   .partial()

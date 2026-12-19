@@ -8,7 +8,7 @@ const DEFAULTS: PortalSettings = {
   activeSemesterId: null,
   courseworkClearancePercent: 50,
   examClearancePercent: 80,
-  zoomMinAttendancePercent: 50,
+  meetMinAttendancePercent: 50,
   maxUploadMb: 20,
   defaultTuitionFee: 0,
 };
@@ -17,7 +17,7 @@ const KEY_TO_FIELD: Record<string, keyof PortalSettings> = {
   brand_name: 'brandName',
   coursework_clearance_percent: 'courseworkClearancePercent',
   exam_clearance_percent: 'examClearancePercent',
-  zoom_min_attendance_percent: 'zoomMinAttendancePercent',
+  meet_min_attendance_percent: 'meetMinAttendancePercent',
   max_upload_mb: 'maxUploadMb',
   default_tuition_fee: 'defaultTuitionFee',
 };

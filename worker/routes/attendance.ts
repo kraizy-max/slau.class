@@ -1,13 +1,13 @@
 // Attendance registers (issue 2).
 //
 // A lecturer (or admin) opens the register for a unit and date, fills it in by
-// hand or from a Zoom participant report (parsed in the browser), reviews it and
+// hand or from a Google Meet attendance report (parsed in the browser), reviews it and
 // saves. Saving records the class session (who held it and when), each student's
 // status with its source, and a missed-class summary for each absent student.
 
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { attended, teachingWeek, zoomMinimumMinutes } from '../../shared/academics';
+import { attended, teachingWeek, meetMinimumMinutes } from '../../shared/academics';
 import { WEEK_DAYS } from '../../shared/schedule';
 import type {
   AttendanceRecordView,
@@ -37,7 +37,7 @@ interface SessionRow {
   session_date: string;
   week_number: number;
   source: ClassSessionSummary['source'];
-  zoom_imported_at: string | null;
+  meet_imported_at: string | null;
   present_count: number;
   total_count: number;
   saved_by_name: string | null;
@@ -50,7 +50,7 @@ function toSession(r: SessionRow): ClassSessionSummary {
     sessionDate: r.session_date,
     weekNumber: r.week_number,
     source: r.source,
-    zoomImportedAt: r.zoom_imported_at,
+    meetImportedAt: r.meet_imported_at,
     presentCount: r.present_count,
     totalCount: r.total_count,
     savedByName: r.saved_by_name,
@@ -72,14 +72,14 @@ interface RecordRow {
   week_number: number;
   status: AttendanceRecordView['status'];
   source: AttendanceRecordView['source'];
-  zoom_minutes: number | null;
+  meet_minutes: number | null;
   saved_by_name: string | null;
   saved_at: string;
 }
 
 const RECORD_SELECT = `
   SELECT a.session_id, cs.course_unit_id, cu.code AS unit_code, cu.title AS unit_title, a.student_id,
-         st.display_name AS student_name, st.reg_number, cs.session_date, cs.week_number, a.status, a.source, a.zoom_minutes, sb.display_name AS saved_by_name, a.saved_at
+         st.display_name AS student_name, st.reg_number, cs.session_date, cs.week_number, a.status, a.source, a.meet_minutes, sb.display_name AS saved_by_name, a.saved_at
   FROM attendance a
   JOIN class_sessions cs ON cs.id = a.session_id
   JOIN course_units cu ON cu.id = cs.course_unit_id
@@ -99,7 +99,7 @@ function toRecord(r: RecordRow): AttendanceRecordView {
     weekNumber: r.week_number,
     status: r.status,
     source: r.source,
-    zoomMinutes: r.zoom_minutes,
+    meetMinutes: r.meet_minutes,
     savedByName: r.saved_by_name,
     savedAt: r.saved_at,
   };
@@ -134,7 +134,7 @@ attendanceRoutes.get('/course-units/:id/register/:date', requireRole('lecturer',
     .first<SessionRow>();
   // Registered students, plus anyone who has a record for this session even if they dropped since.
   const { results } = await c.env.DB.prepare(
-    `SELECT u.id, u.display_name, u.reg_number, u.email, a.status, a.source, a.zoom_minutes, a.zoom_name, a.note
+    `SELECT u.id, u.display_name, u.reg_number, u.email, a.status, a.source, a.meet_minutes, a.meet_name, a.note
      FROM users u
      LEFT JOIN attendance a ON a.student_id = u.id AND a.session_id = ?
      WHERE u.id IN (SELECT student_id FROM enrollments WHERE course_unit_id = ? AND status = 'enrolled')
@@ -149,8 +149,8 @@ attendanceRoutes.get('/course-units/:id/register/:date', requireRole('lecturer',
       email: string | null;
       status: RegisterRow['status'];
       source: RegisterRow['source'];
-      zoom_minutes: number | null;
-      zoom_name: string | null;
+      meet_minutes: number | null;
+      meet_name: string | null;
       note: string | null;
     }>();
   const register: Register = {
@@ -158,7 +158,7 @@ attendanceRoutes.get('/course-units/:id/register/:date', requireRole('lecturer',
     sessionDate: date.data,
     weekNumber: teachingWeek(date.data, unit.semester_start),
     session: session ? toSession(session) : null,
-    zoomMinimumMinutes: zoomMinimumMinutes(unit.start_time, unit.end_time, settings.zoomMinAttendancePercent),
+    meetMinimumMinutes: meetMinimumMinutes(unit.start_time, unit.end_time, settings.meetMinAttendancePercent),
     rows: results.map((r) => ({
       studentId: r.id,
       displayName: r.display_name,
@@ -166,8 +166,8 @@ attendanceRoutes.get('/course-units/:id/register/:date', requireRole('lecturer',
       email: r.email,
       status: r.status,
       source: r.source,
-      zoomMinutes: r.zoom_minutes,
-      zoomName: r.zoom_name,
+      meetMinutes: r.meet_minutes,
+      meetName: r.meet_name,
       note: r.note,
     })),
   };
@@ -175,15 +175,15 @@ attendanceRoutes.get('/course-units/:id/register/:date', requireRole('lecturer',
 });
 
 const saveSchema = z.object({
-  zoomImportedAt: z.string().datetime().nullable().optional(),
+  meetImportedAt: z.string().datetime().nullable().optional(),
   entries: z
     .array(
       z.object({
         studentId: z.string().min(1).max(64),
         status: z.enum(['present', 'late', 'absent', 'excused']),
-        source: z.enum(['manual', 'zoom_report']),
-        zoomMinutes: z.number().int().min(0).max(1440).nullable().optional(),
-        zoomName: z.string().trim().max(120).nullable().optional(),
+        source: z.enum(['manual', 'meet_report']),
+        meetMinutes: z.number().int().min(0).max(1440).nullable().optional(),
+        meetName: z.string().trim().max(120).nullable().optional(),
         note: z.string().trim().max(300).optional(),
       })
     )
@@ -240,29 +240,29 @@ attendanceRoutes.put('/course-units/:id/register/:date', requireRole('lecturer',
   const sessionId = existingSession?.id ?? crypto.randomUUID();
   const week = teachingWeek(date.data, unit.semester_start);
   const presentCount = body.entries.filter((e) => attended(e.status)).length;
-  const sessionSource = body.entries.some((e) => e.source === 'zoom_report') ? 'zoom_report' : 'manual';
+  const sessionSource = body.entries.some((e) => e.source === 'meet_report') ? 'meet_report' : 'manual';
 
   const statements: D1PreparedStatement[] = [
     db
       .prepare(
-        `INSERT INTO class_sessions (id, course_unit_id, session_date, week_number, source, zoom_imported_at, present_count, total_count, saved_by, saved_at)
+        `INSERT INTO class_sessions (id, course_unit_id, session_date, week_number, source, meet_imported_at, present_count, total_count, saved_by, saved_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (course_unit_id, session_date) DO UPDATE SET week_number = excluded.week_number, source = excluded.source,
-           zoom_imported_at = COALESCE(excluded.zoom_imported_at, class_sessions.zoom_imported_at),
+           meet_imported_at = COALESCE(excluded.meet_imported_at, class_sessions.meet_imported_at),
            present_count = excluded.present_count, total_count = excluded.total_count,
            saved_by = excluded.saved_by, saved_at = excluded.saved_at`
       )
-      .bind(sessionId, unit.id, date.data, week, sessionSource, body.zoomImportedAt ?? null, presentCount, body.entries.length, viewer.id, now),
+      .bind(sessionId, unit.id, date.data, week, sessionSource, body.meetImportedAt ?? null, presentCount, body.entries.length, viewer.id, now),
     ...body.entries.map((e) =>
       db
         .prepare(
-          `INSERT INTO attendance (session_id, student_id, status, source, zoom_minutes, zoom_name, note, saved_by, saved_at)
+          `INSERT INTO attendance (session_id, student_id, status, source, meet_minutes, meet_name, note, saved_by, saved_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT (session_id, student_id) DO UPDATE SET status = excluded.status, source = excluded.source,
-             zoom_minutes = excluded.zoom_minutes, zoom_name = excluded.zoom_name, note = excluded.note,
+             meet_minutes = excluded.meet_minutes, meet_name = excluded.meet_name, note = excluded.note,
              saved_by = excluded.saved_by, saved_at = excluded.saved_at`
         )
-        .bind(sessionId, e.studentId, e.status, e.source, e.zoomMinutes ?? null, e.zoomName ?? null, e.note || null, viewer.id, now)
+        .bind(sessionId, e.studentId, e.status, e.source, e.meetMinutes ?? null, e.meetName ?? null, e.note || null, viewer.id, now)
     ),
   ];
 

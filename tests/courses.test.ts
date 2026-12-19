@@ -21,7 +21,7 @@ function unitBody(overrides: Record<string, unknown> = {}) {
     startTime: '09:00',
     endTime: '12:00',
     room: 'Lab 3',
-    zoomUrl: 'https://us02web.zoom.us/j/123456789',
+    meetUrl: 'https://meet.google.com/abc-defg-hij',
     ...overrides,
   };
 }
@@ -46,7 +46,7 @@ describe('only administrators manage course units', () => {
     const mine = (await myUnits(lecturer)).find((u) => u.id === unit.id)!;
     expect(mine.title).toBe('Data Structures');
     expect(mine.canEdit).toBe(false);
-    expect(mine.canEditZoomLink).toBe(true);
+    expect(mine.canEditMeetLink).toBe(true);
   });
 
   it('students cannot create units', async () => {
@@ -93,43 +93,43 @@ describe('only administrators manage course units', () => {
   });
 });
 
-describe('issue 3: Zoom links', () => {
-  it('lecturers can set the Zoom link on their own units only, and only https zoom.us links', async () => {
+describe('issue 3: Google Meet links', () => {
+  it('lecturers can set the Meet link on their own units only, and only https meet.google.com links', async () => {
     const { client: lecturer, user } = await signedIn('lecturer');
-    const unit = await createUnitFor(user.id, { zoomUrl: '' });
-    for (const bad of ['http://zoom.us/j/1', 'https://zoom.us.evil.com/j/1', 'https://meet.google.com/abc', 'javascript:alert(1)', 'https://user:pw@zoom.us/j/1']) {
-      expect((await lecturer.put(`/api/course-units/${unit.id}/zoom-link`, { zoomUrl: bad })).status, bad).toBe(400);
+    const unit = await createUnitFor(user.id, { meetUrl: '' });
+    for (const bad of ['http://meet.google.com/abc-defg-hij', 'https://meet.google.com.evil.com/abc-defg-hij', 'https://zoom.us/j/1', 'https://meet.google.com/', 'javascript:alert(1)', 'https://user:pw@meet.google.com/abc-defg-hij']) {
+      expect((await lecturer.put(`/api/course-units/${unit.id}/meet-link`, { meetUrl: bad })).status, bad).toBe(400);
     }
-    const ok = await lecturer.put(`/api/course-units/${unit.id}/zoom-link`, { zoomUrl: 'https://us02web.zoom.us/j/99' });
+    const ok = await lecturer.put(`/api/course-units/${unit.id}/meet-link`, { meetUrl: 'https://meet.google.com/aaa-bbbb-ccc' });
     expect(ok.status).toBe(200);
-    expect(((await ok.json()) as { unit: CourseUnit }).unit.zoomUrl).toBe('https://us02web.zoom.us/j/99');
-    expect((await lecturer.put(`/api/course-units/${unit.id}/zoom-link`, { zoomUrl: '' })).status).toBe(200); // removing it
+    expect(((await ok.json()) as { unit: CourseUnit }).unit.meetUrl).toBe('https://meet.google.com/aaa-bbbb-ccc');
+    expect((await lecturer.put(`/api/course-units/${unit.id}/meet-link`, { meetUrl: '' })).status).toBe(200); // removing it
 
     const { client: other } = await signedIn('lecturer');
-    expect((await other.put(`/api/course-units/${unit.id}/zoom-link`, { zoomUrl: 'https://zoom.us/j/5' })).status).toBe(403);
+    expect((await other.put(`/api/course-units/${unit.id}/meet-link`, { meetUrl: 'https://meet.google.com/eee-ffff-ggg' })).status).toBe(403);
     const { client: student } = await signedIn('student');
-    expect((await student.put(`/api/course-units/${unit.id}/zoom-link`, { zoomUrl: 'https://zoom.us/j/5' })).status).toBe(403);
+    expect((await student.put(`/api/course-units/${unit.id}/meet-link`, { meetUrl: 'https://meet.google.com/eee-ffff-ggg' })).status).toBe(403);
   });
 
-  it('the Zoom link changes nothing else about the unit', async () => {
+  it('the Meet link changes nothing else about the unit', async () => {
     const { client: lecturer, user } = await signedIn('lecturer');
     const unit = await createUnitFor(user.id, { title: 'Operating Systems' });
-    const res = await lecturer.put(`/api/course-units/${unit.id}/zoom-link`, { zoomUrl: 'https://zoom.us/j/7', title: 'Hacked' });
+    const res = await lecturer.put(`/api/course-units/${unit.id}/meet-link`, { meetUrl: 'https://meet.google.com/hhh-iiii-jjj', title: 'Hacked' });
     expect(res.status).toBe(200);
     expect(((await res.json()) as { unit: CourseUnit }).unit.title).toBe('Operating Systems');
   });
 
   it('gives the link only to students registered for the unit', async () => {
     const lecturer = await makeUser({ role: 'lecturer' });
-    const unit = await createUnitFor(lecturer.id, { zoomUrl: 'https://us02web.zoom.us/j/555' });
+    const unit = await createUnitFor(lecturer.id, { meetUrl: 'https://meet.google.com/kkk-llll-mmm' });
     const { client: student } = await signedIn('student'); // BAIT student
 
     const before = (await myUnits(student)).find((u) => u.id === unit.id)!;
-    expect(before.zoomUrl).toBeNull();
+    expect(before.meetUrl).toBeNull();
     expect((await student.post('/api/enrollments', { courseUnitIds: [unit.id] })).status).toBe(200);
     const after = (await myUnits(student)).find((u) => u.id === unit.id)!;
     expect(after.enrolled).toBe(true);
-    expect(after.zoomUrl).toBe('https://us02web.zoom.us/j/555');
+    expect(after.meetUrl).toBe('https://meet.google.com/kkk-llll-mmm');
   });
 });
 
@@ -223,10 +223,10 @@ describe('semesters (issue 10)', () => {
 
 describe('lecture card timing (Kampala time)', () => {
   // Monday 2026-12-14. Kampala is UTC+3, so 09:00 Kampala = 06:00 UTC.
-  it('is Locked before the start, Join Zoom during, and Expired after', () => {
+  it('is Locked before the start, Join Meet during, and Expired after', () => {
     expect(lectureStatus('Monday', '09:00', '12:00', new Date('2026-12-14T05:59:00Z')).label).toBe('Locked');
     const live = lectureStatus('Monday', '09:00', '12:00', new Date('2026-12-14T07:30:00Z'));
-    expect(live.label).toBe('Join Zoom');
+    expect(live.label).toBe('Join Meet');
     expect(live.timerText).toBe('Ends in 01h 30m 00s');
     expect(lectureStatus('Monday', '09:00', '12:00', new Date('2026-12-14T09:00:00Z')).label).toBe('Expired');
   });

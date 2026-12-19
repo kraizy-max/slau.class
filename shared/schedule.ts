@@ -1,4 +1,4 @@
-// Lecture timing, semester status and Zoom-link rules, shared by the API and the app.
+// Lecture timing, semester status and Google Meet link rules, shared by the API and the app.
 // All times are Kampala wall-clock time (East Africa Time, UTC+3, no daylight saving),
 // so a phone set to the wrong time zone still shows the right lecture state.
 
@@ -53,10 +53,13 @@ export function semesterAcceptsChanges(status: SemesterStatus): boolean {
   return status === 'open' || status === 'unscheduled';
 }
 
-// ---------------------------------------------------------------- Zoom links
+// ---------------------------------------------------------------- Google Meet links
 
-/** Only https links on zoom.us or a zoom.us subdomain (issue 3). Returns the cleaned link or null. */
-export function cleanZoomUrl(raw: string): string | null {
+/**
+ * Only https links on meet.google.com, with a meeting code or nickname after it
+ * (https://meet.google.com/abc-defg-hij). Returns the cleaned link or null.
+ */
+export function cleanMeetUrl(raw: string): string | null {
   let url: URL;
   try {
     url = new URL(raw.trim());
@@ -65,14 +68,15 @@ export function cleanZoomUrl(raw: string): string | null {
   }
   const host = url.hostname.toLowerCase();
   if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
-  if (host !== 'zoom.us' && !host.endsWith('.zoom.us')) return null;
+  if (host !== 'meet.google.com') return null;
+  if (!/^\/[A-Za-z0-9][A-Za-z0-9_\-/]*$/.test(url.pathname)) return null;
   return url.toString();
 }
 
 // ---------------------------------------------------------------- lecture cards
 // Same states, labels and countdown wording as the prototype's module cards.
 
-export type LectureLabel = 'Locked' | 'Join Zoom' | 'Expired';
+export type LectureLabel = 'Locked' | 'Join Meet' | 'Expired';
 
 export interface LectureStatus {
   label: LectureLabel;
@@ -136,7 +140,7 @@ export function lectureStatus(day: WeekDay, start: string, end: string, now: Dat
   }
   const secondsRemaining = Math.max(1, Math.ceil((endMs - nowMs) / 1000));
   return {
-    label: 'Join Zoom',
+    label: 'Join Meet',
     targetDate,
     message: `Live session open until ${end}.`,
     timerText: `Ends in ${formatCountdown(secondsRemaining)}`,

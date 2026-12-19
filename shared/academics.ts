@@ -17,8 +17,8 @@ export const ATTENDANCE_LABEL: Record<AttendanceStatus, string> = {
   absent: 'Absent',
   excused: 'Excused',
 };
-export type AttendanceSource = 'manual' | 'zoom_report';
-export const SOURCE_LABEL: Record<AttendanceSource, string> = { manual: 'Manual', zoom_report: 'Zoom report' };
+export type AttendanceSource = 'manual' | 'meet_report';
+export const SOURCE_LABEL: Record<AttendanceSource, string> = { manual: 'Manual', meet_report: 'Meet report' };
 
 /** Present, late and excused all count as attended, as in the prototype. */
 export function attended(status: AttendanceStatus): boolean {
@@ -52,8 +52,8 @@ export function teachingWeek(isoDate: string, semesterStart: string | null): num
   return Math.min(60, Math.floor((target - jan1) / day / 7) + 1);
 }
 
-/** Students need this many minutes in the Zoom meeting to be marked present. */
-export function zoomMinimumMinutes(startTime: string, endTime: string, percent: number): number {
+/** Students need this many minutes in the Google Meet call to be marked present. */
+export function meetMinimumMinutes(startTime: string, endTime: string, percent: number): number {
   const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
   return Math.ceil(((toMin(endTime) - toMin(startTime)) * percent) / 100);
 }

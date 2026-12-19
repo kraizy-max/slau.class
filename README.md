@@ -96,9 +96,9 @@ After that, each release is `npm run db:migrate:remote` (if there are new migrat
 ## Stages
 
 1. **Done:** project setup, database, sign-in (password and Google), roles, people and roles admin, default password with forced change, university settings, installable app.
-2. **Done:** semesters with dates, course units managed by administrators (who assign each unit's lecturer; a lecturer can teach any number of units), lecturers able to set only their units' Zoom links, module registration and drop, class lists, live module cards.
+2. **Done:** semesters with dates, course units managed by administrators (who assign each unit's lecturer; a lecturer can teach any number of units), lecturers able to set only their units' Google Meet links, module registration and drop, class lists, live module cards.
 3. **Done:** tuition payments that count only once an admin verifies them, duplicate-reference blocking, admin-recorded payments, per-student fees and manual clearance, university-wide clearance thresholds.
-4. **Done:** attendance registers (manual or from a Zoom participant report, with source and saver recorded), held-session log and missing-register list, missed-class summaries, weekly chart and heat map, assessments gated by tuition clearance on the server, answer sheets, marking, weighted results and PDF downloads. A sample Zoom report is in `samples/`.
+4. **Done:** attendance registers (manual or from a Google Meet attendance report, with source and saver recorded), held-session log and missing-register list, missed-class summaries, weekly chart and heat map, assessments gated by tuition clearance on the server, answer sheets, marking, weighted results and PDF downloads. A sample Meet report is in `samples/`.
 5. **Done:** documents on R2 (20 MB, upload progress, access checked per download), messages with live delivery, notification bell, calendar with events, missed-class emails, programme-change requests.
 6. **Done:** admin-only "Load demo data" / "Remove demo data" (Admin → Demo data). Records are tagged, loading twice creates no duplicates, and removal deletes only tagged records.
 
@@ -106,11 +106,13 @@ After that, each release is `npm run db:migrate:remote` (if there are new migrat
 
 8. **Done:** timed assessments. A lecturer can set a time limit in minutes (migration `0012`). Each student gets their own countdown from when they press **Start**; the questions stay hidden until then. The deadline is stored on the server (`assessment_attempts`) and is never later than the end of the due date. Typed answers and file uploads are refused after it (with a 15 second grace), and the screen submits what is typed when the clock reaches zero.
 
+9. **Done:** Google Meet replaces Zoom everywhere (migration `0013`). Each unit has a Google Meet link (`https://meet.google.com/…`), students get a **Join Meet** button during lecture hours, and attendance registers import the Google Meet attendance report (CSV). Old Zoom links are cleared by the migration, and registers that were imported from a Zoom report are kept but relabelled as manual.
+
 ## Next
 
-Under discussion: automatic attendance for online classes, so a student who joins the Zoom
-meeting and stays at least 10 to 15 minutes is marked present without the lecturer doing
-anything. The portal can only see the tap on Join Zoom, not time spent in the meeting, so
-the reliable way is Zoom's join and leave notifications sent to the portal (needs a Zoom
-Marketplace app on the account that hosts the classes). Open questions: whose Zoom accounts
-host classes, 10 or 15 minutes, and whether lecturers keep the ability to correct records.
+Under discussion: automatic attendance for online classes, so a student who joins the Google Meet
+call and stays long enough is marked present without the lecturer doing anything. The portal can
+only see the tap on Join Meet, not time spent in the call, so it would need Google's Meet API
+(participant sessions), which is for meetings hosted on a Google Workspace account and needs
+Google Cloud and OAuth setup. Open questions: whose Google accounts host classes, how many minutes
+count as present, and whether lecturers keep the ability to correct records.
