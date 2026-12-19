@@ -40,7 +40,8 @@ app.use(async (c, next) => {
     const type = c.req.header('content-type') ?? '';
     const hasBody = (c.req.header('content-length') ?? '0') !== '0' || c.req.header('transfer-encoding');
     // File uploads send raw bytes; every other state-changing request must be JSON.
-    const isFileUpload = method === 'PUT' && /^\/api\/materials\/[^/]+\/file$/.test(new URL(c.req.url).pathname);
+    const path = new URL(c.req.url).pathname;
+    const isFileUpload = method === 'PUT' && (/^\/api\/materials\/[^/]+\/file$/.test(path) || /^\/api\/assessments\/[^/]+\/answer-file$/.test(path));
     if (hasBody && !isFileUpload && !type.startsWith('application/json')) {
       throw new ApiError(415, 'Send JSON.', 'unsupported_media_type');
     }
