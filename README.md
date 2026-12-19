@@ -104,6 +104,8 @@ After that, each release is `npm run db:migrate:remote` (if there are new migrat
 
 7. **Done:** the bursar role: a separate sign-in and dashboard that sees fees only (overview, payments and clearance, tuition per programme, bursaries with percentage and sponsor). A bursar is created from People like any other account. A student's fee is their own fee if one is set, else their programme's fee, else the university default; a sponsor's share counts towards clearance as if paid. Finance API lives at `/api/finance` and is open to administrators and the bursar only.
 
+8. **Done:** timed assessments. A lecturer can set a time limit in minutes (migration `0012`). Each student gets their own countdown from when they press **Start**; the questions stay hidden until then. The deadline is stored on the server (`assessment_attempts`) and is never later than the end of the due date. Typed answers and file uploads are refused after it (with a 15 second grace), and the screen submits what is typed when the clock reaches zero.
+
 ## Next
 
 Under discussion: automatic attendance for online classes, so a student who joins the Zoom

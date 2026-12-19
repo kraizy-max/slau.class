@@ -58,6 +58,21 @@ export function zoomMinimumMinutes(startTime: string, endTime: string, percent: 
   return Math.ceil(((toMin(endTime) - toMin(startTime)) * percent) / 100);
 }
 
+/** Longest time limit a lecturer can set on a timed assessment. */
+export const MAX_DURATION_MINUTES = 600;
+/** Seconds of leeway after the countdown ends, so an answer sent at zero still arrives. */
+export const TIMER_GRACE_SECONDS = 15;
+
+/** The last instant of a due date (YYYY-MM-DD) in Kampala time, in milliseconds. */
+export function endOfDueDateMs(dueDate: string): number {
+  return Date.parse(`${dueDate}T23:59:59.999+03:00`);
+}
+
+/** A student's personal deadline: their time limit, but never later than the end of the due date. */
+export function attemptDeadlineMs(startedAtMs: number, durationMinutes: number, dueDate: string): number {
+  return Math.min(startedAtMs + durationMinutes * 60_000, endOfDueDateMs(dueDate));
+}
+
 /** Stored as the typed answer when a student submits only an uploaded answer sheet. */
 export const FILE_ONLY_ANSWER = 'Answer sheet uploaded as a file.';
 /** After the first submission a student may edit and submit again this many times, until the due date. */

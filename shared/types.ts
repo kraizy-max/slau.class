@@ -326,6 +326,8 @@ export interface AssessmentInput {
   allowDownload: boolean;
   allowCopyPaste: boolean;
   published: boolean;
+  /** Time limit per student, counted from when they press Start. null = untimed. */
+  durationMinutes: number | null;
 }
 
 export interface AssessmentView extends AssessmentInput {
@@ -351,6 +353,7 @@ export interface StudentAssessment {
   dueDate: string;
   allowDownload: boolean;
   allowCopyPaste: boolean;
+  durationMinutes: number | null;
   requiredPercent: number;
   yourPercent: number;
   cleared: boolean;
@@ -370,6 +373,12 @@ export interface AssessmentPaper {
   /** Changes still allowed after the first submission (two in all). */
   editsLeft: number;
   fileName: string | null;
+  /** Timed assessments: the student has not pressed Start, so the questions are withheld. */
+  needsStart: boolean;
+  /** Timed assessments: this student's own clock, once started. */
+  attempt: { startedAt: string; deadlineAt: string } | null;
+  /** Server time when this was sent, so the countdown does not depend on the device clock. */
+  serverNow: string;
 }
 
 export interface GradebookRow {

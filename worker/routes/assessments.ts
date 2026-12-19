@@ -7,7 +7,16 @@
 
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
-import { ASSESSMENT_TYPES, FILE_ONLY_ANSWER, MAX_SUBMISSION_EDITS, letterGrade, type AssessmentType } from '../../shared/academics';
+import {
+  ASSESSMENT_TYPES,
+  FILE_ONLY_ANSWER,
+  MAX_DURATION_MINUTES,
+  MAX_SUBMISSION_EDITS,
+  TIMER_GRACE_SECONDS,
+  attemptDeadlineMs,
+  letterGrade,
+  type AssessmentType,
+} from '../../shared/academics';
 import type { Clearance } from '../../shared/tuition';
 import type {
   AssessmentPaper,
@@ -51,6 +60,7 @@ interface AssessmentRow {
   allow_download: number;
   allow_copy_paste: number;
   published: number;
+  duration_minutes: number | null;
   lecturer_id: string;
 }
 
@@ -74,6 +84,13 @@ const assessmentSchema = z
     allowDownload: z.boolean().default(true),
     allowCopyPaste: z.boolean().default(false),
     published: z.boolean().default(true),
+    durationMinutes: z
+      .number()
+      .int('Enter whole minutes.')
+      .min(1, 'The time limit must be at least 1 minute.')
+      .max(MAX_DURATION_MINUTES, `The time limit cannot be more than ${MAX_DURATION_MINUTES} minutes.`)
+      .nullable()
+      .default(null),
   })
   // Rejects unknown fields such as a per-assessment tuition percentage (issue 4).
   .strict();
@@ -130,6 +147,7 @@ assessmentRoutes.get('/course-units/:id/assessments', requireRole('lecturer', 'a
     allowDownload: Boolean(r.allow_download),
     allowCopyPaste: Boolean(r.allow_copy_paste),
     published: Boolean(r.published),
+    durationMinutes: r.duration_minutes,
     requiredPercent: requiredPercent(r.type, settings),
     submissionCount: r.submission_count,
     gradedCount: r.graded_count,
@@ -145,11 +163,11 @@ assessmentRoutes.post('/course-units/:id/assessments', requireRole('lecturer', '
   const now = nowIso();
   await c.env.DB.prepare(
     `INSERT INTO assessments (id, course_unit_id, title, type, max_score, weight_percent, due_date, instructions,
-       allow_download, allow_copy_paste, published, created_by, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       allow_download, allow_copy_paste, published, duration_minutes, created_by, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(id, unit.id, body.title, body.type, body.maxScore, body.weightPercent, body.dueDate, body.instructions,
-      body.allowDownload ? 1 : 0, body.allowCopyPaste ? 1 : 0, body.published ? 1 : 0, viewer.id, now, now)
+      body.allowDownload ? 1 : 0, body.allowCopyPaste ? 1 : 0, body.published ? 1 : 0, body.durationMinutes, viewer.id, now, now)
     .run();
   await audit(c.env.DB, viewer.id, 'assessment.create', { type: 'assessment', id }, { unit: unit.code, title: body.title });
   if (body.published) await announceAssessment(c, unit.id, unit.code, body.title, body.type, body.dueDate);
@@ -164,12 +182,18 @@ assessmentRoutes.patch('/assessments/:id', requireRole('lecturer', 'admin'), asy
   if ((graded?.n ?? 0) > 0 && body.maxScore !== row.max_score) {
     throw new ApiError(409, 'Marks have already been entered, so the maximum score cannot change.', 'has_grades');
   }
+  if (body.durationMinutes !== row.duration_minutes) {
+    const subs = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM submissions WHERE assessment_id = ?').bind(row.id).first<{ n: number }>();
+    if ((subs?.n ?? 0) > 0) {
+      throw new ApiError(409, 'Students have already submitted answers, so the time limit cannot change.', 'has_submissions');
+    }
+  }
   await c.env.DB.prepare(
     `UPDATE assessments SET title = ?, type = ?, max_score = ?, weight_percent = ?, due_date = ?, instructions = ?,
-       allow_download = ?, allow_copy_paste = ?, published = ?, updated_at = ? WHERE id = ?`
+       allow_download = ?, allow_copy_paste = ?, published = ?, duration_minutes = ?, updated_at = ? WHERE id = ?`
   )
     .bind(body.title, body.type, body.maxScore, body.weightPercent, body.dueDate, body.instructions,
-      body.allowDownload ? 1 : 0, body.allowCopyPaste ? 1 : 0, body.published ? 1 : 0, nowIso(), row.id)
+      body.allowDownload ? 1 : 0, body.allowCopyPaste ? 1 : 0, body.published ? 1 : 0, body.durationMinutes, nowIso(), row.id)
     .run();
   await audit(c.env.DB, viewer.id, 'assessment.update', { type: 'assessment', id: row.id });
   if (body.published && !row.published) await announceAssessment(c, row.course_unit_id, row.unit_code, body.title, body.type, body.dueDate);
@@ -325,6 +349,7 @@ async function studentAssessments(db: D1Database, studentId: string, onlyId?: st
       dueDate: r.due_date,
       allowDownload: Boolean(r.allow_download),
       allowCopyPaste: Boolean(r.allow_copy_paste),
+      durationMinutes: r.duration_minutes,
       requiredPercent: requiredPercent(r.type, settings),
       yourPercent: clearance.percent,
       cleared: isCleared(r.type, clearance),
@@ -362,18 +387,69 @@ assessmentRoutes.get('/assessments/:id/paper', requireRole('student'), async (c)
   const submission = await c.env.DB.prepare('SELECT answer_text, edits, file_name FROM submissions WHERE assessment_id = ? AND student_id = ?')
     .bind(row.id, student.id)
     .first<{ answer_text: string; edits: number; file_name: string | null }>();
+  const attempt = row.duration_minutes ? await getAttempt(c.env.DB, row.id, student.id) : null;
+  // A timed paper stays hidden until the student presses Start, so nobody can read it ahead of their own clock.
+  const needsStart = Boolean(row.duration_minutes) && !attempt && !submission && assessment.open && assessment.score === null;
   const paper: AssessmentPaper = {
     assessment,
-    instructions: row.instructions,
+    instructions: needsStart ? '' : row.instructions,
     answerText: submission && submission.answer_text !== FILE_ONLY_ANSWER ? submission.answer_text : null,
     submitted: Boolean(submission),
     editsLeft: submission ? Math.max(0, MAX_EDITS - submission.edits) : MAX_EDITS,
     fileName: submission?.file_name ?? null,
+    needsStart,
+    attempt: attempt ? { startedAt: attempt.started_at, deadlineAt: attempt.deadline_at } : null,
+    serverNow: nowIso(),
   };
   return c.json(paper);
 });
 
 const MAX_EDITS = MAX_SUBMISSION_EDITS;
+
+interface AttemptRow {
+  started_at: string;
+  deadline_at: string;
+}
+
+function getAttempt(db: D1Database, assessmentId: string, studentId: string) {
+  return db
+    .prepare('SELECT started_at, deadline_at FROM assessment_attempts WHERE assessment_id = ? AND student_id = ?')
+    .bind(assessmentId, studentId)
+    .first<AttemptRow>();
+}
+
+/** Timed assessments: answers are only accepted between Start and the student's own deadline. */
+async function requireTimeLeft(db: D1Database, row: AssessmentRow, studentId: string) {
+  if (!row.duration_minutes) return;
+  const attempt = await getAttempt(db, row.id, studentId);
+  if (!attempt) throw new ApiError(400, 'This assessment is timed. Press Start first.', 'not_started');
+  if (Date.now() > Date.parse(attempt.deadline_at) + TIMER_GRACE_SECONDS * 1000) {
+    throw new ApiError(400, 'Your time is up, so answers can no longer be submitted.', 'time_up');
+  }
+}
+
+/** Starts this student's clock. Safe to call again: the first start time is kept. */
+assessmentRoutes.post('/assessments/:id/start', requireRole('student'), async (c) => {
+  const student = signedInUser(c);
+  const { assessment, row } = await clearedPaper(c.env.DB, student.id, c.req.param('id'));
+  if (!row.duration_minutes) throw new ApiError(400, 'This assessment is not timed.', 'not_timed');
+  if (!assessment.open) throw new ApiError(400, `Submissions closed after ${assessment.dueDate}.`, 'closed');
+  if (assessment.score !== null) throw new ApiError(400, 'This has already been marked.', 'graded');
+  let attempt = await getAttempt(c.env.DB, row.id, student.id);
+  if (!attempt) {
+    const started = Date.now();
+    const deadline = attemptDeadlineMs(started, row.duration_minutes, row.due_date);
+    await c.env.DB.prepare(
+      `INSERT INTO assessment_attempts (assessment_id, student_id, started_at, deadline_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (assessment_id, student_id) DO NOTHING`
+    )
+      .bind(row.id, student.id, new Date(started).toISOString(), new Date(deadline).toISOString())
+      .run();
+    attempt = (await getAttempt(c.env.DB, row.id, student.id))!;
+    await audit(c.env.DB, student.id, 'assessment.start', { type: 'assessment', id: row.id });
+  }
+  return c.json({ ok: true, startedAt: attempt.started_at, deadlineAt: attempt.deadline_at, serverNow: nowIso() });
+});
 
 /** After the first submission a student may change it twice; the third change is refused. */
 async function useEdit(db: D1Database, assessmentId: string, studentId: string) {
@@ -396,6 +472,7 @@ assessmentRoutes.put('/assessments/:id/answer-file', requireRole('student'), asy
   const bytes = await c.req.arrayBuffer();
   if (bytes.byteLength === 0) throw new ApiError(400, 'The file is empty.', 'empty');
   if (bytes.byteLength > limit) throw new ApiError(413, 'The limit is 10 MB per file.', 'too_large');
+  await requireTimeLeft(c.env.DB, row, student.id);
   const existing = await useEdit(c.env.DB, row.id, student.id);
   const key = `answers/${row.id}/${student.id}/${name}`;
   await c.env.FILES.put(key, bytes, { httpMetadata: { contentType: 'application/octet-stream' } });
@@ -432,6 +509,7 @@ assessmentRoutes.put('/assessments/:id/submission', requireRole('student'), asyn
   if (!assessment.open) throw new ApiError(400, `Submissions closed after ${assessment.dueDate}.`, 'closed');
   if (assessment.score !== null) throw new ApiError(400, 'This has already been marked, so the answers can no longer change.', 'graded');
   const now = nowIso();
+  await requireTimeLeft(c.env.DB, row, student.id);
   await useEdit(c.env.DB, row.id, student.id);
   await c.env.DB.prepare(
     `INSERT INTO submissions (assessment_id, student_id, answer_text, submitted_at, updated_at) VALUES (?, ?, ?, ?, ?)

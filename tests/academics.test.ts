@@ -1,5 +1,7 @@
+import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
-import type { AssessmentView, Register, StudentAssessment, StudentUnitResult } from '../shared/types';
+import { endOfDueDateMs } from '../shared/academics';
+import type { AssessmentPaper, AssessmentView, Register, StudentAssessment, StudentUnitResult } from '../shared/types';
 import { Client, createUnitFor, makeUser, signedIn } from './helpers';
 
 let counter = 0;
@@ -167,5 +169,94 @@ describe('grades', () => {
 
     // Once marked, the answers are locked.
     expect((await student.request('PUT', `/api/assessments/${cw}/submission`, { answerText: 'changed' })).status).toBe(400);
+  });
+});
+
+describe('timed assessments', () => {
+  async function timed(extra: Record<string, unknown> = {}) {
+    const ctx = await classroom();
+    await pay(ctx.admin, ctx.studentUser.regNumber!, 1_000_000);
+    const res = await ctx.lecturer.post(`/api/course-units/${ctx.unit.id}/assessments`, {
+      title: 'Timed quiz', type: 'quiz', maxScore: 20, weightPercent: 10, dueDate: '2099-12-31',
+      instructions: 'Q1. Define a stack.', durationMinutes: 45, ...extra,
+    });
+    expect(res.status, await res.clone().text()).toBe(201);
+    return { ...ctx, id: ((await res.json()) as { id: string }).id };
+  }
+  const paperOf = async (c: Client, id: string) => (await (await c.get(`/api/assessments/${id}/paper`)).json()) as AssessmentPaper;
+
+  it('hides the questions until Start, then runs a clock the server keeps', async () => {
+    const { student, id } = await timed();
+    const before = await paperOf(student, id);
+    expect(before.needsStart).toBe(true);
+    expect(before.instructions).toBe('');
+    expect(before.attempt).toBeNull();
+
+    const start = await student.post(`/api/assessments/${id}/start`);
+    expect(start.status).toBe(200);
+    const first = (await start.json()) as { startedAt: string; deadlineAt: string };
+    expect(Date.parse(first.deadlineAt) - Date.parse(first.startedAt)).toBe(45 * 60_000);
+
+    // Starting again keeps the original clock.
+    const again = (await (await student.post(`/api/assessments/${id}/start`)).json()) as { startedAt: string; deadlineAt: string };
+    expect(again).toMatchObject({ startedAt: first.startedAt, deadlineAt: first.deadlineAt });
+
+    const after = await paperOf(student, id);
+    expect(after.needsStart).toBe(false);
+    expect(after.instructions).toContain('stack');
+    expect(after.attempt?.deadlineAt).toBe(first.deadlineAt);
+  });
+
+  it('refuses answers before Start and after the student’s deadline', async () => {
+    const { student, id, studentUser } = await timed();
+    const answer = (text: string) => student.request('PUT', `/api/assessments/${id}/submission`, { answerText: text });
+    const early = await answer('too early');
+    expect(early.status).toBe(400);
+    expect(((await early.json()) as { code?: string }).code).toBe('not_started');
+
+    await student.post(`/api/assessments/${id}/start`);
+    expect((await answer('in time')).status).toBe(200);
+
+    // Move this student's deadline into the past (beyond the grace period).
+    await env.DB.prepare('UPDATE assessment_attempts SET deadline_at = ? WHERE assessment_id = ? AND student_id = ?')
+      .bind(new Date(Date.now() - 60_000).toISOString(), id, studentUser.id)
+      .run();
+    const late = await answer('too late');
+    expect(late.status).toBe(400);
+    expect(((await late.json()) as { code?: string }).code).toBe('time_up');
+    const file = await student.request('PUT', `/api/assessments/${id}/answer-file?name=a.pdf`, new Uint8Array([1, 2, 3]));
+    expect(file.status).toBe(400);
+    expect(((await file.json()) as { code?: string }).code).toBe('time_up');
+  });
+
+  it('never runs past the end of the due date', async () => {
+    const today = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
+    const { student, id } = await timed({ dueDate: today, durationMinutes: 600 });
+    const { deadlineAt } = (await (await student.post(`/api/assessments/${id}/start`)).json()) as { deadlineAt: string };
+    expect(Date.parse(deadlineAt)).toBeLessThanOrEqual(endOfDueDateMs(today));
+  });
+
+  it('validates the limit, and locks it once students have submitted', async () => {
+    const { lecturer, student, unit, id } = await timed();
+    const bad = await lecturer.post(`/api/course-units/${unit.id}/assessments`, {
+      title: 'Bad', type: 'quiz', maxScore: 10, weightPercent: 5, dueDate: '2099-12-31', durationMinutes: 0,
+    });
+    expect(bad.status).toBe(400);
+
+    const body = { title: 'Timed quiz', type: 'quiz', maxScore: 20, weightPercent: 10, dueDate: '2099-12-31', instructions: 'Q1.' };
+    expect((await lecturer.patch(`/api/assessments/${id}`, { ...body, durationMinutes: 60 })).status).toBe(200);
+    await student.post(`/api/assessments/${id}/start`);
+    expect((await student.request('PUT', `/api/assessments/${id}/submission`, { answerText: 'done' })).status).toBe(200);
+    expect((await lecturer.patch(`/api/assessments/${id}`, { ...body, durationMinutes: 90 })).status).toBe(409);
+    expect((await lecturer.patch(`/api/assessments/${id}`, { ...body, durationMinutes: 60 })).status).toBe(200);
+  });
+
+  it('leaves untimed assessments exactly as before', async () => {
+    const { student, id } = await timed({ durationMinutes: null });
+    const paper = await paperOf(student, id);
+    expect(paper.needsStart).toBe(false);
+    expect(paper.instructions).toContain('stack');
+    expect((await student.post(`/api/assessments/${id}/start`)).status).toBe(400);
+    expect((await student.request('PUT', `/api/assessments/${id}/submission`, { answerText: 'ok' })).status).toBe(200);
   });
 });
