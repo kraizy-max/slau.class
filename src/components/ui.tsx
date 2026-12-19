@@ -1,5 +1,5 @@
 import { ChevronDown, X } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 // Shared form styling, matching the prototype's inputs and crimson buttons.
 export const inputClass =
@@ -23,20 +23,38 @@ export function Dialog({
   children: ReactNode;
   wide?: boolean;
 }) {
+  // Escape closes the dialog, and so does clicking the dimmed space around it.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-4 bg-slate-950/50 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label={title}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
         className={`w-full ${wide ? 'max-w-2xl' : 'max-w-lg'} bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-2xl my-8`}
       >
-        <div className="flex items-center justify-between mb-4">
+        {/* The header stays in view while the dialog scrolls, so the close button is always reachable. */}
+        <div className="sticky top-0 z-10 -mx-6 -mt-6 mb-4 px-6 pt-6 pb-3 flex items-center justify-between gap-3 rounded-t-2xl bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800">
           <h2 className="text-base font-bold text-slate-900 dark:text-white">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">
-            <X className="w-4 h-4" />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="shrink-0 p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800"
+          >
+            <X className="w-5 h-5" />
           </button>
         </div>
         {children}
