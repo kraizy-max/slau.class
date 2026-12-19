@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock, CreditCard, Receipt, ShieldAlert, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, CreditCard, ShieldAlert, XCircle } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { formatUgx, PAYMENT_METHOD_LABEL, PAYMENT_METHODS, PAYMENT_STATUS_LABEL, type PaymentMethod } from '../../../shared/tuition';
 import type { StudentTuition } from '../../../shared/types';
