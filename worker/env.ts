@@ -5,6 +5,8 @@ export interface Bindings extends Env {
   GOOGLE_CLIENT_SECRET?: string;
   /** Set in wrangler.jsonc vars. */
   DEFAULT_PASSWORD: string;
+  /** The built React app and its public files (the logo is read from here to brand PDFs). */
+  ASSETS: Fetcher;
 }
 
 export interface AppEnv {

@@ -155,12 +155,14 @@ describe('module registration', () => {
     expect(((await res.json()) as { code: string }).code).toBe('semester_closed');
   });
 
-  it('drop keeps the record, and re-registering restores it', async () => {
+  it('students cannot drop modules themselves; an administrator’s drop keeps the record and re-registering restores it', async () => {
     const { client: lecturer, user: lecturerUser } = await signedIn('lecturer');
     const unit = await createUnitFor(lecturerUser.id);
     const { client: student, user } = await signedIn('student');
     await student.post('/api/enrollments', { courseUnitIds: [unit.id] });
-    expect((await student.request('DELETE', `/api/enrollments/${unit.id}`)).status).toBe(200);
+    expect((await student.request('DELETE', `/api/enrollments/${unit.id}`)).status).toBe(403);
+    const { client: admin } = await signedIn('admin');
+    expect((await admin.request('DELETE', `/api/course-units/${unit.id}/students/${user.id}`)).status).toBe(200);
     const row = await env.DB.prepare('SELECT status FROM enrollments WHERE student_id = ? AND course_unit_id = ?').bind(user.id, unit.id).first<{ status: string }>();
     expect(row?.status).toBe('dropped');
     await student.post('/api/enrollments', { courseUnitIds: [unit.id] });

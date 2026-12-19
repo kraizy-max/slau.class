@@ -22,6 +22,8 @@ export interface SessionUser {
   yearOfStudy: string | null;
   /** Students: the intake they joined, "YYYY-MM". */
   intake: string | null;
+  /** Lecturers: the faculty/department they head, if they are a head of department. */
+  hodFaculty: string | null;
   photoUrl: string | null;
   hasPassword: boolean;
   googleLinked: boolean;
@@ -479,4 +481,31 @@ export interface CalendarItem {
   /** Events aimed at one programme (students of that programme see it). */
   programmeCode: string | null;
   canEdit: boolean;
+}
+
+/** A student in a head of department's department. */
+export interface HodStudent {
+  id: string;
+  displayName: string;
+  regNumber: string | null;
+  programmeCode: string | null;
+  yearOfStudy: string | null;
+  intake: string | null;
+  registeredCount: number;
+}
+
+/** One module offered to a student's programme, with whether the student is registered. */
+export interface HodStudentModule {
+  id: string;
+  code: string;
+  title: string;
+  credits: number;
+  semesterName: string;
+  scheduleDay: string;
+  startTime: string;
+  endTime: string;
+  lecturerName: string;
+  enrolled: boolean;
+  /** False once the semester has ended: nothing can change. */
+  canChange: boolean;
 }

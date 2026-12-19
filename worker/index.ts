@@ -11,6 +11,7 @@ import { assessmentRoutes } from './routes/assessments';
 import { attendanceRoutes } from './routes/attendance';
 import { auth } from './routes/auth';
 import { calendarRoutes } from './routes/calendar';
+import { hodRoutes } from './routes/hod';
 import { demoRoutes } from './routes/demo';
 import { materialRoutes } from './routes/materials';
 import { messageRoutes } from './routes/messages';
@@ -82,6 +83,7 @@ app.route('/', assessmentRoutes);
 app.route('/', materialRoutes);
 app.route('/', messageRoutes);
 app.route('/', calendarRoutes);
+app.route('/', hodRoutes);
 
 app.notFound((c) => c.json({ error: 'Not found.' }, 404));
 

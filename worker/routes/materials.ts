@@ -14,6 +14,7 @@ import type { MaterialView, SessionUser } from '../../shared/types';
 import type { AppEnv } from '../env';
 import { ApiError, nowIso, readJson } from '../lib/http';
 import { notify } from '../lib/notify';
+import { addLetterhead } from '../lib/letterhead';
 import { requireRole, signedInUser } from '../lib/session';
 import { getSettings } from '../lib/settings';
 import { staffUnit } from '../lib/units';
@@ -295,5 +296,36 @@ materialRoutes.get('/materials/:id/download', requireRole('student', 'lecturer',
   // could never run as the portal. (Not applied to PDFs: Chrome's PDF viewer
   // refuses to open in a sandbox.)
   if (disposition === 'attachment') headers['Content-Security-Policy'] = "sandbox; default-src 'none'";
+
+  // PDFs carry the university's name and logo, whether they are opened or downloaded.
+  if (mime === 'application/pdf' && object.size <= 25 * 1024 * 1024) {
+    const settings = await getSettings(c.env.DB);
+    let logo: Uint8Array | null = null;
+    try {
+      const logoRes = await c.env.ASSETS.fetch(new URL('/slau-logo.png', c.req.url));
+      if (logoRes.ok && (logoRes.headers.get('content-type') ?? '').startsWith('image/')) logo = new Uint8Array(await logoRes.arrayBuffer());
+    } catch {
+      // No logo available (for example in tests): the university name still goes on.
+    }
+    const branded = await addLetterhead(await object.arrayBuffer(), {
+      brand: settings.brandName,
+      logo,
+      title: row.title,
+      unitCode: row.unit_code,
+      unitTitle: row.unit_title,
+      lecturer: row.uploaded_by_name,
+      fileName: row.file_name ?? 'document.pdf',
+      forName: viewer.displayName,
+      forReg: viewer.regNumber,
+      when: new Date().toLocaleString('en-UG', { timeZone: 'Africa/Kampala', dateStyle: 'medium', timeStyle: 'short' }),
+    });
+    if (branded) {
+      headers['Content-Length'] = String(branded.byteLength);
+      return new Response(branded, { headers });
+    }
+    // Unreadable as a PDF: fall back to the original bytes (the body was already read, so fetch it again).
+    const original = await c.env.FILES.get(row.file_key);
+    if (original) return new Response(original.body, { headers });
+  }
   return new Response(object.body, { headers });
 });

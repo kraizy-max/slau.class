@@ -414,24 +414,7 @@ enrollments.post('/', async (c) => {
   return c.json({ ok: true, registered: ids.length });
 });
 
-enrollments.delete('/:courseUnitId', async (c) => {
-  const student = signedInUser(c);
-  const unit = await c.env.DB.prepare(
-    `SELECT u.code, s.name AS semester_name, s.start_date, s.end_date FROM enrollments e
-     JOIN course_units u ON u.id = e.course_unit_id JOIN semesters s ON s.id = u.semester_id
-     WHERE e.student_id = ? AND e.course_unit_id = ? AND e.status = 'enrolled'`
-  )
-    .bind(student.id, c.req.param('courseUnitId'))
-    .first<{ code: string; semester_name: string; start_date: string | null; end_date: string | null }>();
-  if (!unit) throw new ApiError(404, 'You are not registered for that module.', 'not_found');
-  if (!semesterAcceptsChanges(semesterStatus(unit.start_date, unit.end_date))) {
-    throw new ApiError(400, `${unit.semester_name} is closed, so its modules can no longer be dropped.`, 'semester_closed');
-  }
-  await c.env.DB.prepare(
-    `UPDATE enrollments SET status = 'dropped', dropped_at = ?, changed_by = ? WHERE student_id = ? AND course_unit_id = ?`
-  )
-    .bind(nowIso(), student.id, student.id, c.req.param('courseUnitId'))
-    .run();
-  await audit(c.env.DB, student.id, 'enrollment.drop', { type: 'course_unit', id: c.req.param('courseUnitId') });
-  return c.json({ ok: true });
+// Students cannot drop modules themselves: a head of department does it (see routes/hod.ts).
+enrollments.delete('/:courseUnitId', () => {
+  throw new ApiError(403, 'To drop a module, please see your head of department.', 'forbidden');
 });
