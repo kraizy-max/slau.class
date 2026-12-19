@@ -129,6 +129,7 @@ function AssessmentDialog({ unit, assessment, onClose, onSaved }: { unit: Course
     allowDownload: assessment?.allowDownload ?? true,
     allowCopyPaste: assessment?.allowCopyPaste ?? false,
     published: assessment?.published ?? true,
+    durationMinutes: assessment?.durationMinutes ?? null,
   }));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -188,6 +189,22 @@ function AssessmentDialog({ unit, assessment, onClose, onSaved }: { unit: Course
             <label className={labelClass} htmlFor="as-due">Due date</label>
             <input id="as-due" type="date" value={form.dueDate} onChange={(e) => set('dueDate', e.target.value)} className={inputClass} />
           </div>
+        </div>
+        <div>
+          <label className={labelClass} htmlFor="as-duration">Time limit (minutes, optional)</label>
+          <input
+            id="as-duration"
+            type="number"
+            min={1}
+            max={600}
+            placeholder="No time limit"
+            value={form.durationMinutes ?? ''}
+            onChange={(e) => set('durationMinutes', e.target.value === '' ? null : Number(e.target.value))}
+            className={`${inputClass} font-inter sm:max-w-48`}
+          />
+          <p className="text-[11px] mt-1 text-slate-500 dark:text-slate-400">
+            Each student gets their own countdown from when they press Start, and the questions stay hidden until then. It never runs past the due date.
+          </p>
         </div>
         <div>
           <label className={labelClass} htmlFor="as-instr">Questions / instructions (shown only to cleared students)</label>

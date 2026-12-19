@@ -1,6 +1,7 @@
 import { AlertCircle, CheckCircle2, Clock, Download, FileText, Lock, Mail, ShieldAlert, Upload } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent } from 'react';
 import { ASSESSMENT_TYPE_LABEL, ATTENDANCE_LABEL, MAX_SUBMISSION_EDITS, SOURCE_LABEL } from '../../../shared/academics';
+import { formatCountdown } from '../../../shared/schedule';
 import { findProgramme } from '../../../shared/programmes';
 import type { AssessmentPaper, AttendanceRecordView, MissedClassSummary, StudentAssessment, StudentUnitResult } from '../../../shared/types';
 import { useSignedIn } from '../../context/SessionContext';
@@ -160,7 +161,7 @@ export function StudentAssessments() {
                 </div>
                 <h3 className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white leading-snug">{a.title}</h3>
                 <div className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 font-inter">
-                  Due {a.dueDate} · out of {a.maxScore} · {a.weightPercent}% of the unit
+                  Due {a.dueDate} · out of {a.maxScore} · {a.weightPercent}% of the unit{a.durationMinutes ? ` · ${a.durationMinutes} min timed` : ''}
                 </div>
               </div>
               {a.score !== null ? (
@@ -181,7 +182,7 @@ export function StudentAssessments() {
             <div className="mt-auto">
               <button type="button" disabled={!a.cleared} onClick={() => setOpen(a)} className={`${a.cleared ? primaryButton : `${secondaryButton} opacity-60`} w-full sm:w-auto px-3! py-1.5! text-xs! sm:px-4! sm:py-2! sm:text-sm!`}>
                 {a.cleared ? <FileText className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
-                {!a.cleared ? 'Locked' : a.open && a.score === null ? (a.submittedAt ? 'View or edit answers' : 'Open and answer') : 'View'}
+                {!a.cleared ? 'Locked' : a.open && a.score === null ? (a.submittedAt ? 'View or edit answers' : a.durationMinutes ? 'Open timed assessment' : 'Open and answer') : 'View'}
               </button>
             </div>
           </article>
@@ -212,7 +213,12 @@ function AnswerSheet({ assessment, onClose, onSubmitted }: { assessment: Student
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
   const answerRef = useRef<HTMLTextAreaElement>(null);
   const text = answer ?? paper.data?.answerText ?? '';
-  const editable = assessment.open && assessment.score === null;
+  const [starting, setStarting] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
+  const autoSent = useRef(false);
+  const timeUp = secondsLeft !== null && secondsLeft <= 0;
+  const needsStart = paper.data?.needsStart ?? false;
+  const editable = assessment.open && assessment.score === null && !timeUp && !needsStart;
   const loaded = Boolean(paper.data);
   const draftKey = `slau-draft:${user.id}:${assessment.id}`;
 
@@ -262,6 +268,55 @@ function AnswerSheet({ assessment, onClose, onSubmitted }: { assessment: Student
     box.scrollIntoView({ block: 'center' });
     box.focus({ preventScroll: true });
   }, [loaded, editable]);
+
+  // The countdown follows the server's clock (serverNow), so a wrong device clock cannot add or remove time.
+  useEffect(() => {
+    if (!paper.data?.attempt) {
+      setSecondsLeft(null);
+      return;
+    }
+    const offset = Date.parse(paper.data.serverNow) - Date.now();
+    const deadline = Date.parse(paper.data.attempt.deadlineAt);
+    const tick = () => setSecondsLeft(Math.max(0, Math.ceil((deadline - (Date.now() + offset)) / 1000)));
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [paper.data]);
+
+  // When the clock reaches zero, whatever is typed is sent once, then the sheet closes.
+  useEffect(() => {
+    if (!timeUp || autoSent.current || !paper.data) return;
+    autoSent.current = true;
+    const typed = text.trim();
+    const unchanged = typed === (paper.data.answerText ?? '').trim();
+    void (async () => {
+      if (typed && !unchanged && !(paper.data!.submitted && paper.data!.editsLeft === 0)) {
+        try {
+          await api.put(`/assessments/${assessment.id}/submission`, { answerText: text });
+          clearDraft();
+        } catch {
+          // The server may refuse (for example all edits used); the saved version stands.
+        }
+      }
+      toast({ title: 'Time is up', message: `${assessment.unitCode}: ${assessment.title}`, tone: 'info' });
+      onSubmitted();
+      onClose();
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timeUp]);
+
+  async function startTimed() {
+    setError('');
+    setStarting(true);
+    try {
+      await api.post(`/assessments/${assessment.id}/start`, {});
+      await paper.reload();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setStarting(false);
+    }
+  }
 
   const blockClipboard = (e: ClipboardEvent) => {
     if (!assessment.allowCopyPaste) {
@@ -335,9 +390,43 @@ function AnswerSheet({ assessment, onClose, onSubmitted }: { assessment: Student
         <p className="text-sm text-red-700 dark:text-red-300">{paper.error}</p>
       ) : !paper.data ? (
         <p className="text-sm text-slate-500">Loading…</p>
+      ) : needsStart ? (
+        <div className="space-y-4">
+          <p className="text-sm text-slate-800 dark:text-slate-200">
+            This {assessment.type === 'exam' ? 'examination' : 'assessment'} is timed: you have{' '}
+            <span className="font-semibold font-inter">{assessment.durationMinutes} minutes</span> once you press Start.
+          </p>
+          <ul className="text-xs text-slate-600 dark:text-slate-300 list-disc pl-4 space-y-1">
+            <li>The questions appear when you press Start, and the clock cannot be paused.</li>
+            <li>Closing this window does not stop the clock.</li>
+            <li>When time runs out, what you have typed is submitted and you can no longer change it.</li>
+            <li>The clock never runs past the due date ({assessment.dueDate}).</li>
+          </ul>
+          <FormError message={error} />
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={onClose} className={secondaryButton}>Not now</button>
+            <button type="button" disabled={starting} onClick={() => void startTimed()} className={primaryButton}>
+              {starting ? 'Starting…' : 'Start now'}
+            </button>
+          </div>
+        </div>
       ) : (
         <form onSubmit={submit} className="space-y-4">
-          <details className="group rounded-xl border border-slate-200 dark:border-slate-800">
+          {secondsLeft !== null && (
+            <div
+              role="timer"
+              aria-live="off"
+              className={`sticky top-0 z-10 flex items-center justify-between rounded-xl px-4 py-2 text-sm font-semibold border ${
+                secondsLeft <= 300
+                  ? 'bg-red-50 dark:bg-red-950/40 border-red-300 dark:border-red-900 text-red-800 dark:text-red-300'
+                  : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5"><Clock className="w-4 h-4" /> Time left</span>
+              <span className="font-inter tabular-nums">{formatCountdown(secondsLeft)}</span>
+            </div>
+          )}
+          <details open={secondsLeft !== null} className="group rounded-xl border border-slate-200 dark:border-slate-800">
             <summary className="cursor-pointer select-none px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
               Questions <span className="normal-case font-normal tracking-normal">(tap to show or hide)</span>
             </summary>
