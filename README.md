@@ -108,6 +108,8 @@ After that, each release is `npm run db:migrate:remote` (if there are new migrat
 
 9. **Done:** Google Meet replaces Zoom everywhere (migration `0013`). Each unit has a Google Meet link (`https://meet.google.com/…`), students get a **Join Meet** button during lecture hours, and attendance registers import the Google Meet attendance report (CSV). Old Zoom links are cleared by the migration, and registers that were imported from a Zoom report are kept but relabelled as manual.
 
+10. **Done:** phone layout. Tables with a header row turn into stacked cards below 640px wide (`src/lib/stackTables.ts` adds the labels, `index.css` draws the cards), so no screen scrolls sideways on a phone; a table that must stay a grid (the attendance heat map) opts out with `data-no-stack`. The app icons (`npm run icons`) are now trimmed to the emblem, centred exactly and sized to sit inside the circle that phones crop icons to.
+
 ## Next
 
 Under discussion: automatic attendance for online classes, so a student who joins the Google Meet

@@ -7,7 +7,7 @@
 // - /api/ is never cached: grades, payments and messages must always be live,
 //   and one person's data must never be served from a shared cache.
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL_CACHE = `slau-shell-${VERSION}`;
 const ASSET_CACHE = `slau-assets-${VERSION}`;
 const SHELL_FILES = ['/', '/offline.html', '/manifest.webmanifest', '/icons/icon-192.png', '/slau-logo.png'];
