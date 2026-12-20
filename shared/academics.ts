@@ -18,7 +18,7 @@ export const ATTENDANCE_LABEL: Record<AttendanceStatus, string> = {
   excused: 'Excused',
 };
 export type AttendanceSource = 'manual' | 'meet_report';
-export const SOURCE_LABEL: Record<AttendanceSource, string> = { manual: 'Manual', meet_report: 'Joined Meet' };
+export const SOURCE_LABEL: Record<AttendanceSource, string> = { manual: 'Manual', meet_report: 'Meet report' };
 
 /** Present, late and excused all count as attended, as in the prototype. */
 export function attended(status: AttendanceStatus): boolean {
@@ -51,9 +51,6 @@ export function teachingWeek(isoDate: string, semesterStart: string | null): num
   const jan1 = Date.parse(`${isoDate.slice(0, 4)}-01-01T00:00:00Z`);
   return Math.min(60, Math.floor((target - jan1) / day / 7) + 1);
 }
-
-/** Joining the Meet more than this many minutes after the class starts counts as late. */
-export const LATE_AFTER_MINUTES = 15;
 
 /** Students need this many minutes in the Google Meet call to be marked present. */
 export function meetMinimumMinutes(startTime: string, endTime: string, percent: number): number {

@@ -259,8 +259,6 @@ export interface RegisterRow {
   meetMinutes: number | null;
   meetName: string | null;
   note: string | null;
-  /** When the student tapped Join Meet on this class day. */
-  joinedAt: string | null;
 }
 
 export interface Register {
