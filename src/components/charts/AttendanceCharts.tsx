@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { TrendingUp } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { attended } from '../../../shared/academics';
 import { WEEK_DAYS } from '../../../shared/schedule';
 import type { AttendanceRecordView } from '../../../shared/types';
@@ -31,60 +32,122 @@ export function overallRate(records: AttendanceRecordView[]): number | null {
   return Math.round((records.filter((r) => attended(r.status)).length / records.length) * 100);
 }
 
-/** A line over the teaching weeks: attended share, with the 50% and 80% guide lines. */
+// Colour follows the share attended, from red (low) through orange, yellow, olive and green
+// to teal and blue (high), like the reference chart this is styled on.
+const COLOUR_STOPS: Array<[number, [number, number, number]]> = [
+  [0, [224, 72, 90]],
+  [22, [240, 138, 60]],
+  [38, [242, 182, 50]],
+  [52, [156, 184, 60]],
+  [64, [126, 182, 164]],
+  [82, [63, 179, 207]],
+  [100, [77, 185, 255]],
+];
+
+/** The colour for an attendance percentage (0-100), blended between the two nearest stops. */
+export function rateColour(rate: number): string {
+  const value = Math.max(0, Math.min(100, rate));
+  for (let i = 1; i < COLOUR_STOPS.length; i++) {
+    const [to, toRgb] = COLOUR_STOPS[i];
+    if (value <= to) {
+      const [from, fromRgb] = COLOUR_STOPS[i - 1];
+      const t = (value - from) / (to - from);
+      const [r, g, b] = fromRgb.map((c, k) => Math.round(c + (toRgb[k] - c) * t));
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+  }
+  return `rgb(${COLOUR_STOPS[COLOUR_STOPS.length - 1][1].join(', ')})`;
+}
+
+const SCALE_GRADIENT = `linear-gradient(90deg, ${COLOUR_STOPS.map(([at, [r, g, b]]) => `rgb(${r}, ${g}, ${b}) ${at}%`).join(', ')})`;
+
+/** True on a phone-sized screen, where fewer weeks are shown so every bar stays readable. */
+function useIsPhone() {
+  const query = '(max-width: 639px)';
+  const [phone, setPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const update = () => setPhone(media.matches);
+    media.addEventListener('change', update);
+    update();
+    return () => media.removeEventListener('change', update);
+  }, []);
+  return phone;
+}
+
+/**
+ * One rounded bar per teaching week on a dark panel: the coloured fill rises inside a tall
+ * track, the percentage sits inside the fill, and a dotted line with a dot per week runs
+ * underneath. The share attended is the height and the colour.
+ */
 export function WeeklyAttendanceChart({ records }: { records: AttendanceRecordView[] }) {
-  const weeks = useMemo(() => weeklyStats(records).slice(-12), [records]);
+  const phone = useIsPhone();
+  const weeks = useMemo(() => weeklyStats(records).slice(phone ? -8 : -12), [records, phone]);
   if (!weeks.length) {
     return <p className="text-xs text-slate-500 dark:text-slate-400 py-8 text-center">No attendance recorded yet.</p>;
   }
-  const width = 560;
-  const height = 200;
-  const pad = { top: 12, right: 8, bottom: 26, left: 32 };
-  const plotW = width - pad.left - pad.right;
-  const plotH = height - pad.top - pad.bottom;
-  const step = plotW / weeks.length;
-  const y = (pct: number) => pad.top + plotH * (1 - pct / 100);
-  const x = (i: number) => pad.left + step * i + step / 2;
-  const points = weeks.map((w, i) => `${x(i)},${y(w.rate)}`).join(' ');
 
   return (
-    <figure>
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto" role="img" aria-label="Weekly attendance rate">
-        {[0, 50, 80, 100].map((g) => (
-          <g key={g}>
-            <line
-              x1={pad.left}
-              x2={width - pad.right}
-              y1={y(g)}
-              y2={y(g)}
-              className={g === 50 || g === 80 ? 'stroke-slate-300 dark:stroke-slate-600' : 'stroke-slate-200 dark:stroke-slate-800'}
-              strokeDasharray={g === 50 || g === 80 ? '4 4' : undefined}
-            />
-            <text x={pad.left - 6} y={y(g) + 3} textAnchor="end" className="fill-slate-400 text-[10px] font-inter">
-              {g}%
-            </text>
-          </g>
-        ))}
-        <polyline points={points} fill="none" strokeWidth={2.5} strokeLinejoin="round" className="stroke-slate-400 dark:stroke-slate-500" />
+    <figure className="rounded-2xl bg-[#2a2a2e] text-white p-4 sm:p-5">
+      <figcaption className="inline-flex items-center gap-2 rounded-full bg-[#3b3b40] py-1 pl-1 pr-4 text-sm font-semibold">
+        <span className="grid place-items-center w-8 h-8 rounded-lg bg-[#6dbf4b]">
+          <TrendingUp className="w-4 h-4 text-white" aria-hidden="true" />
+        </span>
+        Attendance rate
+      </figcaption>
+
+      <div role="img" aria-label="Attendance rate for each teaching week" className="mt-5 flex justify-center">
         {weeks.map((w, i) => {
-          const colour = w.rate >= 80 ? 'fill-emerald-600' : w.rate >= 50 ? 'fill-amber-500' : 'fill-rose-600';
+          const colour = rateColour(w.rate);
+          const fillHeight = w.rate === 0 ? '0px' : `max(${w.rate}%, 28px)`;
+          const labelInside = w.rate >= 20;
           return (
-            <g key={w.week}>
-              <title>{`Week ${w.week}: ${w.rate}% · ${w.present} present, ${w.late} late, ${w.excused} excused, ${w.absent} absent`}</title>
-              <circle cx={x(i)} cy={y(w.rate)} r={5} className={colour} />
-              <text x={x(i)} y={height - 8} textAnchor="middle" className="fill-slate-500 text-[10px] font-inter">
-                W{w.week}
-              </text>
-            </g>
+            <div
+              key={w.week}
+              className="flex-1 basis-0 min-w-0 max-w-16 flex flex-col items-center px-[3px] sm:px-2"
+              title={`Week ${w.week}: ${w.rate}% · ${w.present} present, ${w.late} late, ${w.excused} excused, ${w.absent} absent`}
+            >
+              <div className="relative w-full h-44 sm:h-56 rounded-full bg-[#38383d]">
+                {w.rate > 0 && (
+                  <div
+                    className="bar-rise absolute inset-x-0 bottom-0 rounded-full flex flex-col items-center pt-1.5 sm:pt-2 text-slate-900/85"
+                    style={{ height: fillHeight, background: colour, animationDelay: `${i * 60}ms` }}
+                  >
+                    {labelInside && <BarLabel rate={w.rate} />}
+                  </div>
+                )}
+                {!labelInside && (
+                  <div className="absolute inset-x-0 flex flex-col items-center text-white/90" style={{ bottom: w.rate === 0 ? '6px' : 'calc(max(' + w.rate + '%, 28px) + 4px)' }}>
+                    <BarLabel rate={w.rate} />
+                  </div>
+                )}
+              </div>
+              <div className="relative mt-3 h-3 w-full flex items-center justify-center">
+                {i > 0 && <span className="absolute left-0 right-1/2 border-t-2 border-dotted border-white/25" aria-hidden="true" />}
+                {i < weeks.length - 1 && <span className="absolute left-1/2 right-0 border-t-2 border-dotted border-white/25" aria-hidden="true" />}
+                <span className="relative w-2.5 h-2.5 rounded-full ring-2 ring-[#2a2a2e]" style={{ background: colour }} />
+              </div>
+              <div className="mt-1.5 text-[10px] sm:text-[11px] font-inter text-white/60">W{w.week}</div>
+            </div>
           );
         })}
-      </svg>
-      <figcaption className="flex flex-wrap gap-3 text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-        <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-emerald-600" /> 80% and above</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-amber-500" /> 50–79%</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-rose-600" /> Below 50%</span>
-      </figcaption>
+      </div>
+
+      <div className="mt-4 flex items-center gap-2 text-[10px] text-white/50 font-inter">
+        <span>0%</span>
+        <span className="h-1.5 flex-1 rounded-full" style={{ background: SCALE_GRADIENT }} aria-hidden="true" />
+        <span>100%</span>
+      </div>
     </figure>
+  );
+}
+
+function BarLabel({ rate }: { rate: number }) {
+  return (
+    <>
+      <span className="font-inter font-bold text-[11px] sm:text-sm leading-none tabular-nums">{rate}</span>
+      <span className="text-[8px] sm:text-[10px] font-semibold leading-none mt-0.5">%</span>
+    </>
   );
 }
 
