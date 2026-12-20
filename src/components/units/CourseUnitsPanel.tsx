@@ -48,8 +48,8 @@ export function CourseUnitsPanel() {
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">Course units</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {isAdmin
-              ? 'All course units. Add units, change their details, and choose the lecturer who teaches each one.'
-              : 'The units you teach, as set by the administration. You can add or change each unit’s Google Meet link.'}
+              ? 'Add units and choose each lecturer.'
+              : 'Your units. Add each Google Meet link.'}
           </p>
         </div>
         {isAdmin && (
@@ -83,7 +83,7 @@ export function CourseUnitsPanel() {
 
       {(units.error || options.error) && <p className="text-sm text-red-700 dark:text-red-300">{units.error || options.error}</p>}
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-x-auto">
+      <div className="hidden md:block bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
@@ -159,6 +159,66 @@ export function CourseUnitsPanel() {
             )}
           </tbody>
         </table>
+      </div>
+
+      <div className="md:hidden space-y-3">
+        {units.loading && !units.data ? (
+          <p className="text-center text-xs text-slate-500 py-6">Loading…</p>
+        ) : (units.data?.units.length ?? 0) === 0 ? (
+          <p className="text-center text-xs text-slate-500 py-6">No course units yet.</p>
+        ) : (
+          units.data!.units.map((u) => (
+            <article key={u.id} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-inter font-semibold tracking-wide text-[#9E0B1E] dark:text-rose-400">{u.code}</div>
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white leading-snug">{u.title}</h3>
+                </div>
+                <span className="shrink-0 inline-flex items-center gap-1 text-xs font-inter text-slate-600 dark:text-slate-300">
+                  <Users className="w-3.5 h-3.5" /> {u.enrolledCount}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+                <span>
+                  {u.scheduleDay.slice(0, 3)} <span className="font-inter">{to12h(u.startTime)}–{to12h(u.endTime)}</span>
+                </span>
+                <span className="text-slate-400">{u.room || 'Online'}</span>
+                {isAdmin && <span className="text-slate-400">{u.lecturerName}</span>}
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+                {u.meetUrl ? (
+                  <a href={u.meetUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400">
+                    <Link2 className="w-3.5 h-3.5" /> Meet ready
+                  </a>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
+                    <Link2Off className="w-3.5 h-3.5" /> No link
+                  </span>
+                )}
+                <div className="flex gap-1.5">
+                  <button type="button" onClick={() => setClassList(u)} aria-label="Class list" className={smallButton}>
+                    <Users className="w-3.5 h-3.5" />
+                  </button>
+                  {!u.canEdit && u.canEditMeetLink && (
+                    <button type="button" onClick={() => setMeetFor(u)} aria-label="Meet link" className={smallButton}>
+                      <Video className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  {u.canEdit && (
+                    <button type="button" onClick={() => setEditing(u)} aria-label="Edit" className={smallButton}>
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  {u.canEdit && u.enrolledCount === 0 && (
+                    <button type="button" onClick={() => void remove(u)} aria-label="Delete" className={`${smallButton} text-red-600 dark:text-red-400`}>
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </article>
+          ))
+        )}
       </div>
 
       {editing && options.data && (

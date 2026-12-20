@@ -124,6 +124,20 @@ attendanceRoutes.get('/course-units/:id/attendance', requireRole('lecturer', 'ad
   return c.json({ records: results.map(toRecord) });
 });
 
+/** A registered student taps Join Meet: the time is kept so the register can fill itself in. */
+attendanceRoutes.post('/course-units/:id/join', requireRole('student'), async (c) => {
+  const student = signedInUser(c);
+  const unitId = c.req.param('id');
+  const enrolled = await c.env.DB.prepare(`SELECT 1 FROM enrollments WHERE course_unit_id = ? AND student_id = ? AND status = 'enrolled'`)
+    .bind(unitId, student.id)
+    .first();
+  if (!enrolled) throw new ApiError(403, 'You are not registered for this unit.', 'not_enrolled');
+  await c.env.DB.prepare('INSERT OR IGNORE INTO meet_joins (course_unit_id, session_date, student_id, joined_at) VALUES (?, ?, ?, ?)')
+    .bind(unitId, kampalaIsoDate(), student.id, nowIso())
+    .run();
+  return c.json({ ok: true });
+});
+
 attendanceRoutes.get('/course-units/:id/register/:date', requireRole('lecturer', 'admin'), async (c) => {
   const date = DATE.safeParse(c.req.param('date'));
   if (!date.success) throw new ApiError(400, 'Use a date like 2026-12-14.', 'invalid_input');
@@ -134,15 +148,17 @@ attendanceRoutes.get('/course-units/:id/register/:date', requireRole('lecturer',
     .first<SessionRow>();
   // Registered students, plus anyone who has a record for this session even if they dropped since.
   const { results } = await c.env.DB.prepare(
-    `SELECT u.id, u.display_name, u.reg_number, u.email, a.status, a.source, a.meet_minutes, a.meet_name, a.note
+    `SELECT u.id, u.display_name, u.reg_number, u.email, a.status, a.source, a.meet_minutes, a.meet_name, a.note, j.joined_at
      FROM users u
      LEFT JOIN attendance a ON a.student_id = u.id AND a.session_id = ?
+     LEFT JOIN meet_joins j ON j.student_id = u.id AND j.course_unit_id = ? AND j.session_date = ?
      WHERE u.id IN (SELECT student_id FROM enrollments WHERE course_unit_id = ? AND status = 'enrolled')
         OR a.session_id IS NOT NULL
      ORDER BY u.display_name`
   )
-    .bind(session?.id ?? '', unit.id)
+    .bind(session?.id ?? '', unit.id, date.data, unit.id)
     .all<{
+      joined_at: string | null;
       id: string;
       display_name: string;
       reg_number: string | null;
@@ -169,6 +185,7 @@ attendanceRoutes.get('/course-units/:id/register/:date', requireRole('lecturer',
       meetMinutes: r.meet_minutes,
       meetName: r.meet_name,
       note: r.note,
+      joinedAt: r.joined_at,
     })),
   };
   return c.json(register);

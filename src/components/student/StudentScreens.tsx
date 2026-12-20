@@ -109,9 +109,6 @@ export function StudentOverview({ onOpenModules, onOpenDocuments }: { onOpenModu
               </div>
             ) : (
               <>
-                <p className="text-sm text-slate-500 dark:text-slate-400 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 px-4 py-5 text-center">
-                  That’s all the lectures for this week. Next week’s lectures are below and open on their day.
-                </p>
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-2">Next week</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">

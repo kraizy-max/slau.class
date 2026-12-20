@@ -1,3 +1,4 @@
+import { api } from '../../lib/api';
 import { to12h } from '../../../shared/time';
 import { AlertCircle, ExternalLink, Link2Off, Lock, Video } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -91,6 +92,7 @@ export function ModuleCard({ unit, footer, compact = false }: { unit: CourseUnit
         ) : isLive ? (
           <a
             href={unit.meetUrl}
+            onClick={() => void api.post(`/course-units/${unit.id}/join`, {}).catch(() => undefined)}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#9E0B1E] hover:bg-[#7F0918] text-white transition-colors whitespace-nowrap"

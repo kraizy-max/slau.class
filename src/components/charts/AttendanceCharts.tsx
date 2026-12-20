@@ -65,7 +65,14 @@ export function WeeklyAttendanceChart({ records }: { records: AttendanceRecordVi
             </text>
           </g>
         ))}
-        <polyline points={points} fill="none" strokeWidth={2.5} strokeLinejoin="round" className="stroke-slate-400 dark:stroke-slate-500" />
+        <defs>
+          <linearGradient id="att-area" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#9E0B1E" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#9E0B1E" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <polygon points={`${x(0)},${y(0)} ${points} ${x(weeks.length - 1)},${y(0)}`} fill="url(#att-area)" />
+        <polyline points={points} fill="none" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" stroke="#9E0B1E" />
         {weeks.map((w, i) => {
           const colour = w.rate >= 80 ? 'fill-emerald-600' : w.rate >= 50 ? 'fill-amber-500' : 'fill-rose-600';
           return (
