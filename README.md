@@ -110,7 +110,7 @@ After that, each release is `npm run db:migrate:remote` (if there are new migrat
 
 10. **Done:** phone layout. Tables with a header row turn into stacked cards below 640px wide (`src/lib/stackTables.ts` adds the labels, `index.css` draws the cards), so no screen scrolls sideways on a phone; a table that must stay a grid (the attendance heat map) opts out with `data-no-stack`. The app icons (`npm run icons`) are now trimmed to the emblem, centred exactly and sized to sit inside the circle that phones crop icons to.
 
-11. **Done:** the weekly attendance graph is a dark panel of rounded bars, one per teaching week, with the percentage inside each bar, a dotted line with a dot per week underneath, and colours that run from red (low) to blue (high) (`WeeklyAttendanceChart`). Phones show the last 8 weeks so every bar stays readable.
+11. **Done:** the weekly attendance graph. Larger screens show rounded bars, one per teaching week, with the percentage inside each bar, a dotted line with a dot per week underneath, and colours from red (low) to blue (high); the bars follow the light or dark theme. Phones keep the original line graph with its 50% and 80% guide lines (`WeeklyAttendanceChart` picks one by screen width).
 
 ## Next
 
