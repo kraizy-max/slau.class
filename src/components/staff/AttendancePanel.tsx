@@ -1,9 +1,10 @@
 import { to12h } from '../../../shared/time';
-import { CheckCheck, History, Save } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { attended, ATTENDANCE_LABEL, LATE_AFTER_MINUTES, ATTENDANCE_STATUSES, SOURCE_LABEL, type AttendanceSource, type AttendanceStatus } from '../../../shared/academics';
+import { CheckCheck, FileUp, History, Save } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { attended, ATTENDANCE_LABEL, ATTENDANCE_STATUSES, SOURCE_LABEL, type AttendanceSource, type AttendanceStatus } from '../../../shared/academics';
 import { dateThisWeek, kampalaToday, type WeekDay } from '../../../shared/schedule';
 import type { AttendanceEntryInput, AttendanceRecordView, ClassSessionSummary, CourseUnit, Register } from '../../../shared/types';
+import { matchParticipants, parseMeetReport, type MeetParticipant } from '../../../shared/meetReport';
 import { useToast } from '../../context/ToastContext';
 import { api, errorMessage } from '../../lib/api';
 import { useApiData } from '../../lib/useApiData';
@@ -37,7 +38,7 @@ export function AttendancePanel() {
       <div>
         <h2 className="text-lg font-bold text-slate-900 dark:text-white">Attendance</h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Students who tap Join Meet are filled in for you. Check, then save.
+          For online classes, import the Google Meet attendance report to pre-fill the register; for physical classes, mark it by hand. Review, then save.
         </p>
       </div>
       {units.error && <p className="text-sm text-red-700 dark:text-red-300">{units.error}</p>}
@@ -96,44 +97,30 @@ function UnitAttendance({ unit }: { unit: CourseUnit }) {
   );
 }
 
-const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-UG', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Africa/Kampala' });
-
-/** Present if they joined on time, late if more than 15 minutes after the start. */
-function statusFromJoin(joinedAt: string, date: string, startTime: string): AttendanceStatus {
-  const start = Date.parse(`${date}T${startTime}:00+03:00`);
-  return (Date.parse(joinedAt) - start) / 60_000 > LATE_AFTER_MINUTES ? 'late' : 'present';
-}
-
 function RegisterEditor({ unit, date, onSaved }: { unit: CourseUnit; date: string; onSaved: () => void }) {
   const toast = useToast();
   const register = useApiData<Register>(`/course-units/${unit.id}/register/${date}`);
   const [drafts, setDrafts] = useState<Map<string, Draft>>(new Map());
+  const [unmatched, setUnmatched] = useState<MeetParticipant[]>([]);
+  const [importedAt, setImportedAt] = useState<string | null>(null);
+  const [importInfo, setImportInfo] = useState('');
   const [saving, setSaving] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
-  // A saved register is shown as saved. A new one is filled from who tapped Join Meet.
   useEffect(() => {
     if (!register.data) return;
-    const saved = Boolean(register.data.session);
     setDrafts(
       new Map(
-        register.data.rows.map((r) => {
-          const joined = !saved && !r.status && r.joinedAt;
-          return [
-            r.studentId,
-            {
-              status: r.status ?? (saved ? null : joined ? statusFromJoin(r.joinedAt!, date, unit.startTime) : 'absent'),
-              source: joined ? 'meet_report' : r.source ?? 'manual',
-              meetMinutes: r.meetMinutes,
-              meetName: r.meetName,
-              note: r.note ?? '',
-            } as Draft,
-          ];
-        })
+        register.data.rows.map((r) => [
+          r.studentId,
+          { status: r.status, source: r.source ?? 'manual', meetMinutes: r.meetMinutes, meetName: r.meetName, note: r.note ?? '' },
+        ])
       )
     );
-  }, [register.data, date, unit.startTime]);
+  }, [register.data]);
 
   const rows = register.data?.rows ?? [];
+  const minimum = register.data?.meetMinimumMinutes ?? 0;
   const unmarked = rows.filter((r) => !drafts.get(r.studentId)?.status).length;
   const presentCount = rows.filter((r) => {
     const s = drafts.get(r.studentId)?.status;
@@ -148,6 +135,51 @@ function RegisterEditor({ unit, date, onSaved }: { unit: CourseUnit; date: strin
     });
   }
 
+  function applyMeet(studentId: string, p: MeetParticipant) {
+    update(studentId, { status: p.minutes >= minimum ? 'present' : 'absent', source: 'meet_report', meetMinutes: p.minutes, meetName: p.name });
+  }
+
+  async function importCsv(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const { participants } = parseMeetReport(await file.text());
+      const { matches, unmatched: left } = matchParticipants(
+        participants,
+        rows.map((r) => ({ id: r.studentId, displayName: r.displayName, email: r.email }))
+      );
+      const matchedIds = new Set(matches.map((m) => m.studentId));
+      setDrafts((prev) => {
+        const next = new Map(prev);
+        for (const r of rows) {
+          const match = matches.find((m) => m.studentId === r.studentId);
+          next.set(
+            r.studentId,
+            match
+              ? {
+                  ...(prev.get(r.studentId) as Draft),
+                  status: match.participant.minutes >= minimum ? 'present' : 'absent',
+                  source: 'meet_report',
+                  meetMinutes: match.participant.minutes,
+                  meetName: match.participant.name,
+                }
+              : { ...(prev.get(r.studentId) as Draft), status: 'absent', source: 'meet_report', meetMinutes: 0, meetName: null }
+          );
+        }
+        return next;
+      });
+      setUnmatched(left);
+      setImportedAt(new Date().toISOString());
+      setImportInfo(
+        `${participants.length} people in the report: ${matchedIds.size} matched to students, ${left.length} not matched. ` +
+          `Students with at least ${minimum} minutes are marked present; everyone else absent. Check the register, then save.`
+      );
+    } catch (err) {
+      toast({ title: 'Could not read the file', message: errorMessage(err), tone: 'warning' });
+    }
+  }
+
   async function save() {
     setSaving(true);
     const entries: AttendanceEntryInput[] = rows.map((r) => {
@@ -155,8 +187,15 @@ function RegisterEditor({ unit, date, onSaved }: { unit: CourseUnit; date: strin
       return { studentId: r.studentId, status: d.status!, source: d.source, meetMinutes: d.meetMinutes, meetName: d.meetName, note: d.note || undefined };
     });
     try {
-      const res = await api.put<{ presentCount: number; total: number; absenceSummaries: number }>(`/course-units/${unit.id}/register/${date}`, { entries });
-      toast({ title: 'Attendance saved', message: `${res.presentCount} of ${res.total} attended.`, tone: 'success' });
+      const res = await api.put<{ presentCount: number; total: number; absenceSummaries: number }>(`/course-units/${unit.id}/register/${date}`, {
+        meetImportedAt: importedAt,
+        entries,
+      });
+      toast({
+        title: 'Attendance saved',
+        message: `${res.presentCount} of ${res.total} attended.${res.absenceSummaries ? ` ${res.absenceSummaries} missed-class summary(ies) sent.` : ''}`,
+        tone: 'success',
+      });
       onSaved();
     } catch (err) {
       toast({ title: 'Could not save attendance', message: errorMessage(err), tone: 'warning' });
@@ -168,27 +207,71 @@ function RegisterEditor({ unit, date, onSaved }: { unit: CourseUnit; date: strin
   if (!register.data) return <p className="text-sm text-slate-500">Loading register…</p>;
 
   const reg = register.data;
-  const joinedCount = rows.filter((r) => r.joinedAt).length;
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-            {reg.sessionDate} · Week {reg.weekNumber}
+            Register · {reg.sessionDate} · Week {reg.weekNumber}
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {reg.session ? 'Saved' : `${joinedCount} of ${rows.length} joined the Meet`}
+            {reg.session
+              ? `Saved ${new Date(reg.session.savedAt).toLocaleString('en-UG', { dateStyle: 'medium', timeStyle: 'short', hour12: true })} by ${reg.session.savedByName ?? '—'} (${SOURCE_LABEL[reg.session.source]}).`
+              : 'Not saved yet.'}{' '}
+            Meet minimum: <span className="font-inter">{minimum}</span> minutes.
           </p>
         </div>
-        <button
-          type="button"
-          disabled={!rows.length}
-          onClick={() => rows.forEach((r) => update(r.studentId, { status: 'present', source: 'manual' }))}
-          className={secondaryButton}
-        >
-          <CheckCheck className="w-4 h-4" /> All present
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={(e) => void importCsv(e)} className="hidden" />
+          <button type="button" onClick={() => fileRef.current?.click()} disabled={!rows.length} className={secondaryButton}>
+            <FileUp className="w-4 h-4" /> Import Google Meet attendance report (CSV)
+          </button>
+          <button
+            type="button"
+            disabled={!rows.length}
+            onClick={() => rows.forEach((r) => update(r.studentId, { status: 'present', source: 'manual', meetMinutes: null, meetName: null }))}
+            className={secondaryButton}
+          >
+            <CheckCheck className="w-4 h-4" /> Mark all present
+          </button>
+        </div>
       </div>
+
+      {importInfo && <p className="text-xs text-sky-800 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900 rounded-xl px-3 py-2">{importInfo}</p>}
+
+      {unmatched.length > 0 && (
+        <div className="border border-amber-200 dark:border-amber-900/50 bg-amber-50/60 dark:bg-amber-950/20 rounded-xl p-3">
+          <h4 className="text-xs font-semibold text-amber-900 dark:text-amber-300 mb-2">Not matched to a student ({unmatched.length})</h4>
+          <ul className="space-y-1.5">
+            {unmatched.map((p) => (
+              <li key={`${p.name}|${p.email ?? ''}`} className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-medium min-w-[10rem]">{p.name}</span>
+                <span className="text-slate-500 font-inter">{p.email ?? 'no email'} · {p.minutes} min</span>
+                <select
+                  defaultValue=""
+                  aria-label={`Match ${p.name} to a student`}
+                  onChange={(e) => {
+                    if (!e.target.value) return;
+                    applyMeet(e.target.value, p);
+                    setUnmatched((list) => list.filter((x) => x !== p));
+                  }}
+                  className={`${inputClass} w-auto py-1 text-xs`}
+                >
+                  <option value="">Match to a student…</option>
+                  {rows.map((r) => (
+                    <option key={r.studentId} value={r.studentId}>
+                      {r.displayName} ({r.regNumber})
+                    </option>
+                  ))}
+                </select>
+                <button type="button" onClick={() => setUnmatched((list) => list.filter((x) => x !== p))} className="text-slate-500 hover:underline">
+                  Not a student
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {rows.length === 0 ? (
         <p className="text-sm text-slate-500">No students are registered for this unit.</p>
@@ -198,8 +281,9 @@ function RegisterEditor({ unit, date, onSaved }: { unit: CourseUnit; date: strin
             <thead>
               <tr className="text-left text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                 <th className="py-2 pr-3 font-semibold">Student</th>
-                <th className="py-2 pr-3 font-semibold">Joined</th>
+                <th className="py-2 pr-3 font-semibold">In Meet</th>
                 <th className="py-2 pr-3 font-semibold">Status</th>
+                <th className="py-2 pr-3 font-semibold">Source</th>
                 <th className="py-2 font-semibold">Note</th>
               </tr>
             </thead>
@@ -213,8 +297,14 @@ function RegisterEditor({ unit, date, onSaved }: { unit: CourseUnit; date: strin
                       <div className="font-medium text-slate-900 dark:text-white">{r.displayName}</div>
                       <div className="text-[11px] font-inter text-slate-500">{r.regNumber}</div>
                     </td>
-                    <td className="py-2 pr-3 text-xs font-inter whitespace-nowrap">
-                      {r.joinedAt ? <span className="text-emerald-700 dark:text-emerald-400">{clock(r.joinedAt)}</span> : '—'}
+                    <td className="py-2 pr-3 text-xs font-inter">
+                      {d.meetMinutes !== null ? (
+                        <span className={d.meetMinutes >= minimum ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}>
+                          {d.meetMinutes} min
+                        </span>
+                      ) : (
+                        '—'
+                      )}
                     </td>
                     <td className="py-2 pr-3">
                       <select
@@ -229,8 +319,9 @@ function RegisterEditor({ unit, date, onSaved }: { unit: CourseUnit; date: strin
                         ))}
                       </select>
                     </td>
+                    <td className="py-2 pr-3 text-xs">{SOURCE_LABEL[d.source]}</td>
                     <td className="py-2">
-                      <input value={d.note} onChange={(e) => update(r.studentId, { note: e.target.value })} maxLength={300} aria-label={`Note for ${r.displayName}`} className={`${inputClass} py-1 text-xs min-w-[8rem]`} />
+                      <input value={d.note} onChange={(e) => update(r.studentId, { note: e.target.value })} maxLength={300} aria-label={`Note for ${r.displayName}`} className={`${inputClass} py-1 text-xs min-w-[10rem]`} />
                     </td>
                   </tr>
                 );
@@ -242,9 +333,11 @@ function RegisterEditor({ unit, date, onSaved }: { unit: CourseUnit; date: strin
 
       {rows.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <span className="text-xs text-slate-500">{presentCount} of {rows.length} attending{unmarked ? ` · ${unmarked} to mark` : ''}</span>
+          <span className="text-xs text-slate-500">
+            {presentCount} of {rows.length} attending{unmarked ? ` · ${unmarked} not marked yet` : ''}. Students marked absent receive a missed-class summary.
+          </span>
           <button type="button" onClick={() => void save()} disabled={saving || unmarked > 0} className={primaryButton}>
-            <Save className="w-4 h-4" /> {saving ? 'Saving…' : 'Save'}
+            <Save className="w-4 h-4" /> {saving ? 'Saving…' : 'Save register'}
           </button>
         </div>
       )}

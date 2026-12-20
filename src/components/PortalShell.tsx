@@ -6,6 +6,13 @@ import { useSignedIn } from '../context/SessionContext';
 import { useTheme } from '../context/ThemeContext';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
 
+/** Shorter names for the phone's bottom bar, where each item has only about 65px. */
+const BOTTOM_BAR_LABELS: Record<string, string> = {
+  'Course Units': 'Units',
+  'Fees by programme': 'Fees',
+  'Lecturer attendance': 'Attendance',
+};
+
 export interface NavItem {
   id: string;
   label: string;
@@ -243,14 +250,14 @@ export function PortalShell({
               type="button"
               onClick={() => onTabChange(item.id)}
               aria-current={active ? 'page' : undefined}
-              className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-xl transition-colors min-w-0 flex-1 ${
+              className={`flex flex-col items-center justify-center py-1.5 px-0.5 rounded-xl transition-colors min-w-0 flex-1 ${
                 active
                   ? 'text-[#9E0B1E] dark:text-rose-400 font-semibold bg-rose-50/60 dark:bg-rose-950/30'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
               <span className="shrink-0 mb-0.5">{item.icon}</span>
-              <span className="text-[10px] truncate max-w-full tracking-tight">{item.label}</span>
+              <span className="text-[10px] truncate max-w-full tracking-tight">{BOTTOM_BAR_LABELS[item.label] ?? item.label}</span>
             </button>
           );
         })}

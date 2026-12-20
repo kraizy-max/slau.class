@@ -9,7 +9,7 @@ import { useToast } from '../../context/ToastContext';
 import { api, errorMessage } from '../../lib/api';
 import { downloadAnswerSheetPdf, downloadAnswerSheetWord, downloadResultsPdf } from '../../lib/pdf';
 import { useApiData } from '../../lib/useApiData';
-import { overallRate, WeeklyAttendanceChart } from '../charts/AttendanceCharts';
+import { AttendanceHeatMap, overallRate, WeeklyAttendanceChart } from '../charts/AttendanceCharts';
 import { Collapsible, Dialog, FormError, inputClass, primaryButton, secondaryButton } from '../ui';
 
 const STATUS_COLOUR = {
@@ -56,9 +56,16 @@ export function StudentAttendance() {
         </p>
       )}
 
-      <Collapsible alwaysOpen title="Weekly attendance" hint="Your attendance for each teaching week">
-        <div className="pt-3">
-          <WeeklyAttendanceChart records={records} />
+      <Collapsible alwaysOpen title="Weekly attendance" hint="A line per teaching week and a heat map by day">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-3">
+          <div>
+            <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">By week</h3>
+            <WeeklyAttendanceChart records={records} />
+          </div>
+          <div>
+            <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">Heat map</h3>
+            <AttendanceHeatMap records={records} />
+          </div>
         </div>
       </Collapsible>
 
