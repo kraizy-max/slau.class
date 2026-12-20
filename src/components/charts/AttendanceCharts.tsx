@@ -31,66 +31,45 @@ export function overallRate(records: AttendanceRecordView[]): number | null {
   return Math.round((records.filter((r) => attended(r.status)).length / records.length) * 100);
 }
 
-/** A line over the teaching weeks: attended share, with the 50% and 80% guide lines. */
+/** Red for low attendance through to blue for full attendance. */
+const rateColour = (rate: number) => `hsl(${Math.round(Math.min(100, Math.max(0, rate)) * 2.1)} 72% 52%)`;
+
+/** One rounded bar per teaching week, filled to the attended share, on a dotted timeline. */
 export function WeeklyAttendanceChart({ records }: { records: AttendanceRecordView[] }) {
   const weeks = useMemo(() => weeklyStats(records).slice(-12), [records]);
   if (!weeks.length) {
     return <p className="text-xs text-slate-500 dark:text-slate-400 py-8 text-center">No attendance recorded yet.</p>;
   }
-  const width = 560;
-  const height = 200;
-  const pad = { top: 12, right: 8, bottom: 26, left: 32 };
-  const plotW = width - pad.left - pad.right;
-  const plotH = height - pad.top - pad.bottom;
-  const step = plotW / weeks.length;
-  const y = (pct: number) => pad.top + plotH * (1 - pct / 100);
-  const x = (i: number) => pad.left + step * i + step / 2;
-  const points = weeks.map((w, i) => `${x(i)},${y(w.rate)}`).join(' ');
-
+  const trackHeight = 190;
   return (
-    <figure>
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto" role="img" aria-label="Weekly attendance rate">
-        {[0, 50, 80, 100].map((g) => (
-          <g key={g}>
-            <line
-              x1={pad.left}
-              x2={width - pad.right}
-              y1={y(g)}
-              y2={y(g)}
-              className={g === 50 || g === 80 ? 'stroke-slate-300 dark:stroke-slate-600' : 'stroke-slate-200 dark:stroke-slate-800'}
-              strokeDasharray={g === 50 || g === 80 ? '4 4' : undefined}
-            />
-            <text x={pad.left - 6} y={y(g) + 3} textAnchor="end" className="fill-slate-400 text-[10px] font-inter">
-              {g}%
-            </text>
-          </g>
-        ))}
-        <defs>
-          <linearGradient id="att-area" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#9E0B1E" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#9E0B1E" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <polygon points={`${x(0)},${y(0)} ${points} ${x(weeks.length - 1)},${y(0)}`} fill="url(#att-area)" />
-        <polyline points={points} fill="none" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" stroke="#9E0B1E" />
-        {weeks.map((w, i) => {
-          const colour = w.rate >= 80 ? 'fill-emerald-600' : w.rate >= 50 ? 'fill-amber-500' : 'fill-rose-600';
+    <figure className="overflow-x-auto" aria-label="Weekly attendance rate">
+      <div className="flex gap-2.5 sm:gap-4 min-w-max sm:min-w-0 sm:justify-center px-1 pt-1">
+        {weeks.map((w) => {
+          const colour = rateColour(w.rate);
+          const fill = Math.max(w.rate, 14);
           return (
-            <g key={w.week}>
-              <title>{`Week ${w.week}: ${w.rate}% · ${w.present} present, ${w.late} late, ${w.excused} excused, ${w.absent} absent`}</title>
-              <circle cx={x(i)} cy={y(w.rate)} r={5} className={colour} />
-              <text x={x(i)} y={height - 8} textAnchor="middle" className="fill-slate-500 text-[10px] font-inter">
-                W{w.week}
-              </text>
-            </g>
+            <div
+              key={w.week}
+              className="flex flex-col items-center w-11 sm:w-14"
+              title={`Week ${w.week}: ${w.rate}% · ${w.present} present, ${w.late} late, ${w.excused} excused, ${w.absent} absent`}
+            >
+              <div className="relative w-full rounded-full bg-slate-100 dark:bg-slate-800/70 overflow-hidden" style={{ height: trackHeight }}>
+                <div
+                  className="absolute inset-x-0 bottom-0 rounded-full flex items-start justify-center pt-2.5 transition-all duration-700"
+                  style={{ height: `${fill}%`, background: `linear-gradient(180deg, ${colour}, ${colour}cc)` }}
+                >
+                  <span className="text-[11px] sm:text-xs font-bold font-inter text-slate-900/80 leading-none text-center">
+                    {w.rate}
+                    <span className="block text-[8px] font-semibold">%</span>
+                  </span>
+                </div>
+              </div>
+              <span className="mt-3 w-2.5 h-2.5 rounded-full" style={{ background: colour }} />
+              <span className="mt-1.5 text-[10px] font-inter text-slate-500 dark:text-slate-400">W{w.week}</span>
+            </div>
           );
         })}
-      </svg>
-      <figcaption className="flex flex-wrap gap-3 text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-        <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-emerald-600" /> 80% and above</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-amber-500" /> 50–79%</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-rose-600" /> Below 50%</span>
-      </figcaption>
+      </div>
     </figure>
   );
 }
