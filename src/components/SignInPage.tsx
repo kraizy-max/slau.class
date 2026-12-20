@@ -139,7 +139,7 @@ export function SignInPage({ config }: { config: PublicConfig }) {
                       spellCheck={false}
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
-                      placeholder="e.g. BAIT/2025/001 or name@slau.ac.ug"
+                      placeholder="BAIT/2025/001 or name@slau.ac.ug"
                       className="w-full pl-10 pr-3.5 py-2.5 text-sm font-inter rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#9E0B1E] dark:focus:ring-rose-400"
                     />
                   </div>

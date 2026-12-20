@@ -52,3 +52,72 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ------------------------------------------------------------------ phones
+   Tables with a header row become stacked cards below the "sm" breakpoint (640px):
+   the first column is the card's title and the rest sit two to a row, each with its
+   label above. The labels (data-label) are added by src/lib/stackTables.ts. Nothing
+   here is wider than the screen, so there is no sideways scrolling. */
+@media (max-width: 639px) {
+  table.stack-sm,
+  table.stack-sm tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  table.stack-sm thead {
+    display: none;
+  }
+  table.stack-sm tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 0.75rem;
+    row-gap: 0.4rem;
+    padding: 0.75rem 1rem;
+  }
+  table.stack-sm td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  table.stack-sm td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.1rem;
+    font-size: 0.625rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #64748b;
+  }
+  .dark table.stack-sm td::before {
+    color: #94a3b8;
+  }
+  /* The title, buttons, "Loading…" rows and anything with a text box take the full width. */
+  table.stack-sm td:first-child,
+  table.stack-sm td[data-label=""],
+  table.stack-sm td:has(input[type="text"], input:not([type]), textarea) {
+    grid-column: 1 / -1;
+  }
+  table.stack-sm td:first-child {
+    font-weight: 600;
+  }
+  table.stack-sm td:first-child::before,
+  table.stack-sm td[data-label=""]::before {
+    display: none;
+  }
+  table.stack-sm td[data-label=""] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  /* Form controls inside a cell fill it instead of overflowing. */
+  table.stack-sm td input:not([type="checkbox"]):not([type="radio"]),
+  table.stack-sm td select,
+  table.stack-sm td textarea {
+    max-width: 100%;
+  }
+}

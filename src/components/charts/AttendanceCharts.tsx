@@ -112,7 +112,7 @@ export function AttendanceHeatMap({ records }: { records: AttendanceRecordView[]
 
   return (
     <div className="overflow-x-auto">
-      <table className="border-separate border-spacing-1 text-[10px] font-inter">
+      <table data-no-stack className="border-separate border-spacing-1 text-[10px] font-inter">
         <thead>
           <tr>
             <th />
