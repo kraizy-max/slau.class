@@ -1,5 +1,5 @@
 import { TrendingUp } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState, type CSSProperties } from 'react';
 import { attended } from '../../../shared/academics';
 import { WEEK_DAYS } from '../../../shared/schedule';
 import type { AttendanceRecordView } from '../../../shared/types';
@@ -76,18 +76,48 @@ function useIsPhone() {
 }
 
 /**
+ * True while the element is on screen. It turns on once a good part of the element is visible and
+ * off again when it has fully left the screen, so a chart can play its animation every time the
+ * person scrolls back to it, not only when the page first loads.
+ */
+function useReplayOnView<T extends Element>(): [(node: T | null) => void, boolean] {
+  const [node, setNode] = useState<T | null>(null);
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    if (!node) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.intersectionRatio >= 0.25) setInView(true);
+          else if (!entry.isIntersecting) setInView(false);
+        }
+      },
+      { threshold: [0, 0.25] },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [node]);
+  return [setNode, inView];
+}
+
+/**
  * One rounded bar per teaching week on a dark panel: the coloured fill rises inside a tall
  * track, the percentage sits inside the fill, and a dotted line with a dot per week runs
  * underneath. The share attended is the height and the colour.
  */
 function WeeklyBarChart({ records }: { records: AttendanceRecordView[] }) {
   const weeks = useMemo(() => weeklyStats(records).slice(-12), [records]);
+  const [figureRef, inView] = useReplayOnView<HTMLElement>();
   if (!weeks.length) {
     return <p className="text-xs text-slate-500 dark:text-slate-400 py-8 text-center">No attendance recorded yet.</p>;
   }
 
   return (
-    <figure className="text-slate-900 dark:text-white">
+    <figure ref={figureRef} className={`text-slate-900 dark:text-white ${inView ? 'chart-in' : ''}`}>
       <figcaption className="inline-flex items-center gap-2 rounded-full bg-slate-100 dark:bg-slate-800 py-1 pl-1 pr-4 text-sm font-semibold">
         <span className="grid place-items-center w-8 h-8 rounded-lg bg-[#6dbf4b]">
           <TrendingUp className="w-4 h-4 text-white" aria-hidden="true" />
@@ -110,18 +140,18 @@ function WeeklyBarChart({ records }: { records: AttendanceRecordView[] }) {
                 {w.rate > 0 && (
                   <div
                     className="bar-rise absolute inset-x-0 bottom-0 rounded-full flex flex-col items-center pt-2 text-slate-900/85"
-                    style={{ height: fillHeight, background: colour, animationDelay: `${i * 60}ms` }}
+                    style={{ height: fillHeight, background: colour, '--d': `${i * 70}ms` } as CSSProperties}
                   >
                     {labelInside && <BarLabel rate={w.rate} />}
                   </div>
                 )}
                 {!labelInside && (
-                  <div className="absolute inset-x-0 flex flex-col items-center text-slate-700 dark:text-white/90" style={{ bottom: w.rate === 0 ? '6px' : 'calc(max(' + w.rate + '%, 28px) + 4px)' }}>
+                  <div className="chart-fade absolute inset-x-0 flex flex-col items-center text-slate-700 dark:text-white/90" style={{ bottom: w.rate === 0 ? '6px' : 'calc(max(' + w.rate + '%, 28px) + 4px)', '--d': `${i * 70 + 300}ms` } as CSSProperties}>
                     <BarLabel rate={w.rate} />
                   </div>
                 )}
               </div>
-              <div className="relative mt-3 h-3 w-full flex items-center justify-center">
+              <div className="chart-fade relative mt-3 h-3 w-full flex items-center justify-center" style={{ '--d': `${i * 70 + 200}ms` } as CSSProperties}>
                 {i > 0 && <span className="absolute left-0 right-1/2 border-t-2 border-dotted border-slate-300 dark:border-white/25" aria-hidden="true" />}
                 {i < weeks.length - 1 && <span className="absolute left-1/2 right-0 border-t-2 border-dotted border-slate-300 dark:border-white/25" aria-hidden="true" />}
                 <span className="relative w-2.5 h-2.5 rounded-full ring-2 ring-white dark:ring-slate-900" style={{ background: colour }} />
@@ -144,6 +174,8 @@ function WeeklyBarChart({ records }: { records: AttendanceRecordView[] }) {
 /** A line over the teaching weeks: attended share, with the 50% and 80% guide lines. */
 function WeeklyLineChart({ records }: { records: AttendanceRecordView[] }) {
   const weeks = useMemo(() => weeklyStats(records).slice(-12), [records]);
+  const [figureRef, inView] = useReplayOnView<HTMLElement>();
+  const fadeId = `attendance-fade-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const width = 560;
   const height = 200;
   const pad = { top: 12, right: 8, bottom: 26, left: 32 };
@@ -152,11 +184,19 @@ function WeeklyLineChart({ records }: { records: AttendanceRecordView[] }) {
   const step = plotW / weeks.length;
   const y = (pct: number) => pad.top + plotH * (1 - pct / 100);
   const x = (i: number) => pad.left + step * i + step / 2;
-  const points = weeks.map((w, i) => `${x(i)},${y(w.rate)}`).join(' ');
+  const linePath = weeks.map((w, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(w.rate)}`).join(' ');
+  const areaPath = `${linePath} L${x(weeks.length - 1)},${y(0)} L${x(0)},${y(0)} Z`;
 
   return (
-    <figure>
+    <figure ref={figureRef} className={inView ? 'chart-in' : ''}>
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto" role="img" aria-label="Weekly attendance rate">
+        <defs>
+          {/* The university crimson, fading out towards the bottom of the graph. */}
+          <linearGradient id={fadeId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#9e0b1e" stopOpacity={0.5} />
+            <stop offset="100%" stopColor="#9e0b1e" stopOpacity={0} />
+          </linearGradient>
+        </defs>
         {[0, 50, 80, 100].map((g) => (
           <g key={g}>
             <line
@@ -172,13 +212,30 @@ function WeeklyLineChart({ records }: { records: AttendanceRecordView[] }) {
             </text>
           </g>
         ))}
-        <polyline points={points} fill="none" strokeWidth={2.5} strokeLinejoin="round" className="stroke-slate-400 dark:stroke-slate-500" />
+        <g className="chart-area">
+          <path d={areaPath} fill={`url(#${fadeId})`} stroke="none" />
+        </g>
+        <path
+          d={linePath}
+          pathLength={1}
+          fill="none"
+          strokeWidth={2.5}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          className="chart-line stroke-[#9e0b1e] dark:stroke-rose-400"
+        />
         {weeks.map((w, i) => {
           const colour = w.rate >= 80 ? 'fill-emerald-600' : w.rate >= 50 ? 'fill-amber-500' : 'fill-rose-600';
           return (
             <g key={w.week}>
               <title>{`Week ${w.week}: ${w.rate}% · ${w.present} present, ${w.late} late, ${w.excused} excused, ${w.absent} absent`}</title>
-              <circle cx={x(i)} cy={y(w.rate)} r={5} className={colour} />
+              <circle
+                cx={x(i)}
+                cy={y(w.rate)}
+                r={5}
+                className={`chart-dot ${colour}`}
+                style={{ '--d': `${weeks.length > 1 ? 250 + (i / (weeks.length - 1)) * 900 : 250}ms` } as CSSProperties}
+              />
               <text x={x(i)} y={height - 8} textAnchor="middle" className="fill-slate-500 text-[10px] font-inter">
                 W{w.week}
               </text>
