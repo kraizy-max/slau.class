@@ -110,7 +110,10 @@ After that, each release is `npm run db:migrate:remote` (if there are new migrat
 
 10. **Done:** phone layout. Tables with a header row turn into stacked cards below 640px wide (`src/lib/stackTables.ts` adds the labels, `index.css` draws the cards), so no screen scrolls sideways on a phone; a table that must stay a grid (the attendance heat map) opts out with `data-no-stack`. The app icons (`npm run icons`) are now trimmed to the emblem, centred exactly and sized to sit inside the circle that phones crop icons to.
 
-11. **Done:** the weekly attendance graph. Larger screens show rounded bars, one per teaching week, with the percentage inside each bar, a dotted line with a dot per week underneath, and colours from red (low) to blue (high); the bars follow the light or dark theme. Phones keep the original line graph with its 50% and 80% guide lines (`WeeklyAttendanceChart` picks one by screen width).
+11. **Done:** the weekly attendance graph. Larger screens show rounded bars, one per teaching week, with the percentage inside each bar, a dotted line with a dot per week underneath, and colours from red (low) to blue (high); the bars follow the light or dark theme. Phones keep the line graph, with the area under the line shaded in a fade from the university crimson. Both charts animate (bars rise, the line draws itself and the shading fades in) every time they scroll into view, not only when the page opens; people who prefer reduced motion see the finished chart (`WeeklyAttendanceChart` picks one by screen width).
+
+12. **Done:** the loading screen has no words: the logo draws itself. The candle emblem is traced into vector outlines (`npm run splash` runs `scripts/trace-logo.mjs`, which rewrites the block between the `splash` markers in `index.html`). It is part of the page itself, so it shows from the first paint on every device, stays at least about 2 seconds so the drawing finishes, then fades away once the app is ready (`src/lib/splash.ts`). People who prefer reduced motion see the finished logo.
+13. **Done:** the navigation menu is a frosted-glass sidebar that slides in from the left over a blurred page, in light and dark themes. It closes with the X, by tapping outside it, or with Escape.
 
 ## Next
 
