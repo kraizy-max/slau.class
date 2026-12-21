@@ -1,6 +1,6 @@
 import { Avatar } from './Avatar';
 import { Bell, CheckCheck, KeyRound, LogOut, Menu, Moon, Sun, X } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useLive } from '../context/LiveContext';
 import { useSignedIn } from '../context/SessionContext';
 import { useTheme } from '../context/ThemeContext';
@@ -50,6 +50,16 @@ export function PortalShell({
   const [bellOpen, setBellOpen] = useState(false);
   const live = useLive();
 
+  // Escape closes the sidebar.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
   const activeLabel = navItems.find((n) => n.id === activeTab)?.label ?? 'Dashboard';
   const subtitle =
     user.role === 'student' ? `${ROLE_LABEL.student} · ${user.regNumber ?? ''}` : (user.email ?? ROLE_LABEL[user.role]);
@@ -67,89 +77,6 @@ export function PortalShell({
           >
             <Menu className="w-5 h-5 text-[#9E0B1E] dark:text-rose-400" />
           </button>
-
-          {menuOpen && (
-            <>
-              <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
-              <div className="absolute top-12 left-0 w-72 sm:w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl z-50 overflow-hidden">
-                <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-900 dark:text-white uppercase tracking-wider">
-                    Navigation Menu
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setMenuOpen(false)}
-                    aria-label="Close menu"
-                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-                <nav className="p-2 space-y-1 max-h-[60vh] overflow-y-auto">
-                  {navItems.map((item) => {
-                    const active = item.id === activeTab;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          onTabChange(item.id);
-                          setMenuOpen(false);
-                        }}
-                        className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-colors ${
-                          active
-                            ? 'bg-[#9E0B1E] text-white'
-                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80'
-                        }`}
-                      >
-                        <span className="flex items-center gap-2.5 truncate">
-                          <span className="shrink-0">{item.icon}</span>
-                          <span className="truncate">{item.label}</span>
-                        </span>
-                        {typeof item.badge === 'number' && item.badge > 0 && (
-                          <span className="text-[10px] font-inter px-1.5 py-0.5 rounded-full bg-white text-[#9E0B1E] font-bold">
-                            {item.badge}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </nav>
-                <div className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 space-y-2.5">
-                  <div className="flex items-center gap-2.5 min-w-0 px-1">
-                    <div className="w-8 h-8 shrink-0 rounded-full bg-[#9E0B1E] text-white text-xs font-bold flex items-center justify-center">
-                      {initials(user.displayName)}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{user.displayName}</div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{subtitle}</div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        setPasswordOpen(true);
-                      }}
-                      className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-                    >
-                      <KeyRound className="w-3 h-3" />
-                      <span>{user.hasPassword ? 'Change password' : 'Set a password'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void signOut()}
-                      className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/60"
-                    >
-                      <LogOut className="w-3 h-3" />
-                      <span>Sign out</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </>
-          )}
 
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="h-9 shrink-0 flex items-center">
@@ -235,6 +162,104 @@ export function PortalShell({
           </div>
         </div>
       </header>
+
+      {/* The sidebar: frosted glass that slides in from the left over a softly blurred page. */}
+      <div
+        aria-hidden="true"
+        onClick={() => setMenuOpen(false)}
+        className={`fixed inset-0 z-[45] bg-slate-900/25 dark:bg-black/45 backdrop-blur-[3px] transition-opacity duration-300 ${
+          menuOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
+        }`}
+      />
+      <aside
+        aria-label="Navigation menu"
+        aria-hidden={!menuOpen}
+        className={`fixed inset-y-0 left-0 z-50 w-[19rem] max-w-[86vw] flex flex-col overflow-hidden rounded-r-3xl border-r border-t border-b border-white/60 dark:border-white/10 bg-white/50 dark:bg-slate-900/45 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_10px_50px_rgba(15,23,42,0.28)] transition-[transform,visibility] duration-300 ease-out ${
+          menuOpen ? 'translate-x-0 visible' : '-translate-x-full invisible'
+        }`}
+      >
+        {/* glass sheen and a hint of the university crimson */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/70 via-white/10 to-[#9E0B1E]/10 dark:from-white/10 dark:via-transparent dark:to-[#9E0B1E]/25" />
+        <div aria-hidden="true" className="pointer-events-none absolute -top-24 -left-16 w-64 h-64 rounded-full bg-[#9E0B1E]/15 dark:bg-[#9E0B1E]/30 blur-3xl" />
+
+        <div className="relative flex items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
+          <div className="min-w-0">
+            <img src="/slau-logo.png" alt="St. Lawrence University" className="h-8 w-auto max-w-[170px] object-contain dark:brightness-110" />
+            <div className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-600 dark:text-slate-300">{AREA_LABEL[user.role]}</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMenuOpen(false)}
+            aria-label="Close menu"
+            className="shrink-0 grid place-items-center w-9 h-9 rounded-full bg-white/60 dark:bg-white/10 border border-white/70 dark:border-white/10 text-slate-600 dark:text-slate-200 hover:bg-white/90 dark:hover:bg-white/20 transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <nav className="relative flex-1 overflow-y-auto p-2 px-3 space-y-1">
+          {navItems.map((item) => {
+            const active = item.id === activeTab;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  onTabChange(item.id);
+                  setMenuOpen(false);
+                }}
+                aria-current={active ? 'page' : undefined}
+                className={`w-full flex items-center justify-between gap-3 px-3.5 py-3 rounded-2xl text-[13px] font-medium transition-all ${
+                  active
+                    ? 'bg-[#9E0B1E]/90 text-white shadow-lg shadow-[#9E0B1E]/30 ring-1 ring-white/30'
+                    : 'text-slate-800 dark:text-slate-200 hover:bg-white/60 dark:hover:bg-white/10 hover:shadow-sm'
+                }`}
+              >
+                <span className="flex items-center gap-3 truncate">
+                  <span className="shrink-0">{item.icon}</span>
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {typeof item.badge === 'number' && item.badge > 0 && (
+                  <span className="text-[10px] font-inter px-1.5 py-0.5 rounded-full bg-white text-[#9E0B1E] font-bold">{item.badge}</span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="relative m-3 mt-2 p-3 rounded-2xl bg-white/45 dark:bg-white/5 border border-white/60 dark:border-white/10 space-y-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 shrink-0 rounded-full bg-[#9E0B1E] text-white text-xs font-bold flex items-center justify-center ring-2 ring-white/60 dark:ring-white/10">
+              {initials(user.displayName)}
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{user.displayName}</div>
+              <div className="text-[10px] text-slate-600 dark:text-slate-400 truncate">{subtitle}</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setPasswordOpen(true);
+              }}
+              className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-2 text-[11px] font-semibold rounded-xl border border-white/70 dark:border-white/10 bg-white/60 dark:bg-white/10 text-slate-800 dark:text-slate-100 hover:bg-white/90 dark:hover:bg-white/20 transition-colors"
+            >
+              <KeyRound className="w-3 h-3" />
+              <span>{user.hasPassword ? 'Change password' : 'Set a password'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="inline-flex items-center justify-center gap-1 px-2.5 py-2 text-[11px] font-semibold rounded-xl border border-red-300/60 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/40 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/60 transition-colors"
+            >
+              <LogOut className="w-3 h-3" />
+              <span>Sign out</span>
+            </button>
+          </div>
+        </div>
+      </aside>
 
       <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">{children}</main>
 

@@ -1,4 +1,5 @@
 import { WifiOff } from 'lucide-react';
+import { useEffect } from 'react';
 import { SessionProvider, useSession } from './context/SessionContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { LiveProvider } from './context/LiveContext';
@@ -7,21 +8,25 @@ import { AdminHome, BursarHome, LecturerHome, StudentHome } from './components/D
 import { FirstPasswordPage } from './components/FirstPasswordPage';
 import { SetPasswordPage } from './components/SetPasswordPage';
 import { SignInPage } from './components/SignInPage';
+import { dismissSplash } from './lib/splash';
 
 function Router() {
   const { state, refresh } = useSession();
+  const onSetPassword = window.location.pathname === '/set-password';
 
-  if (window.location.pathname === '/set-password' && state.status !== 'signed-in') {
+  // The logo-drawing loading screen (in index.html) stays until the app knows what to show.
+  useEffect(() => {
+    if (state.status !== 'loading' || onSetPassword) dismissSplash();
+  }, [state.status, onSetPassword]);
+
+  if (onSetPassword && state.status !== 'signed-in') {
     return <SetPasswordPage />;
   }
 
   switch (state.status) {
     case 'loading':
-      return (
-        <div className="min-h-screen flex items-center justify-center text-sm font-medium text-slate-600 dark:text-slate-300">
-          Loading the portal…
-        </div>
-      );
+      // No words: the logo drawing itself (index.html) is the loading screen.
+      return <div className="min-h-screen" />;
     case 'offline':
       return (
         <div className="min-h-screen flex flex-col items-center justify-center gap-3 p-6 text-center">
