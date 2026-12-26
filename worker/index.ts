@@ -17,6 +17,7 @@ import { materialRoutes } from './routes/materials';
 import { messageRoutes } from './routes/messages';
 import { courses, enrollments } from './routes/courses';
 import { me } from './routes/me';
+import { avatarRoutes } from './routes/avatars';
 import { finance, payments } from './routes/payments';
 import { semesters } from './routes/semesters';
 
@@ -71,6 +72,7 @@ app.get('/programmes', requireRole(), async (c) => {
 
 app.route('/auth', auth);
 app.route('/me', me);
+app.route('/avatars', avatarRoutes);
 app.route('/admin', admin);
 app.route('/finance', finance);
 app.route('/admin', demoRoutes);

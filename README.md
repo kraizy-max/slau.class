@@ -115,6 +115,10 @@ After that, each release is `npm run db:migrate:remote` (if there are new migrat
 12. **Done:** the loading screen has no words: the logo draws itself. The candle emblem is traced into vector outlines (`npm run splash` runs `scripts/trace-logo.mjs`, which rewrites the block between the `splash` markers in `index.html`). It is part of the page itself, so it shows from the first paint on every device, stays at least about 2 seconds so the drawing finishes, then fades away once the app is ready (`src/lib/splash.ts`). People who prefer reduced motion see the finished logo.
 13. **Done:** the navigation menu is a frosted-glass sidebar that slides in from the left over a blurred page, in light and dark themes. It closes with the X, by tapping outside it, or with Escape.
 
+14. **Done:** profile pictures are used for each person across the portal. A person changes theirs by tapping their picture (top bar, sidebar or, for students, the welcome banner); it then shows in the top bar, the sidebar, class lists, attendance registers, marks, messages, payments, bursaries, the head-of-department list and the admin People list. Pictures are served at `/api/avatars/<id>` (`worker/routes/avatars.ts`): staff pictures are visible to everyone signed in, a student's only to staff and to themselves.
+15. **Done:** the landing page is a full-screen picture of the university in a copper-edged frame, with the nav, the "Light Your Candle. / Go Further." headline and "Sign in" opening a frosted sign-in window, then About, Programmes and Contact sections (`SignInPage.tsx`).
+16. **Done:** admin People shows students as a table (number, photo, name, registration number, class, intake, status, view / edit / disable buttons) with "Show N entries", a search box and page numbers; on phones each student is a card. The red button disables the account (it keeps every record) instead of deleting it.
+
 ## Next
 
 Under discussion: automatic attendance for online classes, so a student who joins the Google Meet
