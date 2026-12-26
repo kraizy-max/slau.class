@@ -11,6 +11,7 @@ import { useApiData } from '../../lib/useApiData';
 import { AttendanceHeatMap, overallRate } from '../charts/AttendanceCharts';
 import { Dialog, inputClass, labelClass, primaryButton, secondaryButton, smallButton } from '../ui';
 import { UnitPicker, useStaffUnits } from './UnitPicker';
+import { UserAvatar } from '../UserAvatar';
 
 interface Draft {
   status: AttendanceStatus | null;
@@ -294,8 +295,13 @@ function RegisterEditor({ unit, date, onSaved }: { unit: CourseUnit; date: strin
                 return (
                   <tr key={r.studentId}>
                     <td className="py-2 pr-3">
-                      <div className="font-medium text-slate-900 dark:text-white">{r.displayName}</div>
-                      <div className="text-[11px] font-inter text-slate-500">{r.regNumber}</div>
+                      <div className="flex items-center gap-2.5">
+                        <UserAvatar userId={r.studentId} name={r.displayName} size="md" />
+                        <div className="min-w-0">
+                          <div className="font-medium text-slate-900 dark:text-white">{r.displayName}</div>
+                          <div className="text-[11px] font-inter text-slate-500">{r.regNumber}</div>
+                        </div>
+                      </div>
                     </td>
                     <td className="py-2 pr-3 text-xs font-inter">
                       {d.meetMinutes !== null ? (

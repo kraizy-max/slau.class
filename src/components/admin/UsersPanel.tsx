@@ -9,14 +9,15 @@ import { useToast } from '../../context/ToastContext';
 import { api, errorMessage } from '../../lib/api';
 import { useApiData } from '../../lib/useApiData';
 import { Dialog, inputClass, labelClass, smallButton } from '../ui';
+import { UserAvatar } from '../UserAvatar';
 import { CredentialsDialog } from './CredentialsDialog';
+import { StudentsTable, studentStatus } from './StudentsTable';
 
 const STATUS_STYLE = {
   active: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
   invited: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
   disabled: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
 } as const;
-const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');
 const STATUS_LABEL = { active: 'Active', invited: 'Invited', disabled: 'Disabled' } as const;
 
 const input = inputClass;
@@ -51,9 +52,7 @@ function PersonCard({ u, isMe, partition, onEdit, onReset }: { u: AdminUserRow; 
   return (
     <li className="group relative flex flex-col gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md hover:border-[#9E0B1E]/30">
       <div className="flex items-start gap-3">
-        <span className="w-11 h-11 shrink-0 rounded-2xl bg-gradient-to-br from-[#9E0B1E] to-[#5C0712] text-white text-sm font-bold flex items-center justify-center shadow-sm">
-          {initialsOf(u.displayName)}
-        </span>
+        <UserAvatar userId={u.id} name={u.displayName} size="lg" rounded="xl" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <h4 className="truncate font-semibold text-slate-900 dark:text-white">{u.displayName}</h4>
@@ -111,6 +110,7 @@ export function UsersPanel() {
   const [query, setQuery] = useState('');
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<AdminUserRow | null>(null);
+  const [viewing, setViewing] = useState<AdminUserRow | null>(null);
   const [credentials, setCredentials] = useState<CredentialsToShow | null>(null);
 
   const load = useCallback(async () => {
@@ -171,6 +171,22 @@ export function UsersPanel() {
     }
   }
 
+  /** Disabling keeps every record; it only signs the person out and blocks sign-in. */
+  async function toggleStatus(u: AdminUserRow) {
+    const disabling = u.status !== 'disabled';
+    const question = disabling
+      ? `Disable ${u.displayName}? They will be signed out and cannot sign in until you enable them again. Their records are kept.`
+      : `Enable ${u.displayName} so they can sign in again?`;
+    if (!window.confirm(question)) return;
+    try {
+      await api.patch(`/admin/users/${u.id}`, { status: disabling ? 'disabled' : 'active' });
+      toast({ title: disabling ? 'Account disabled' : 'Account enabled', message: u.displayName, tone: 'success' });
+      void load();
+    } catch (err) {
+      toast({ title: 'Could not change the account', message: errorMessage(err), tone: 'warning' });
+    }
+  }
+
   return (
     <section className="space-y-5">
       <div className="rounded-3xl bg-gradient-to-br from-[#9E0B1E] via-[#7F0918] to-[#4A050F] text-white p-5 sm:p-6 shadow-lg shadow-rose-900/10">
@@ -217,6 +233,7 @@ export function UsersPanel() {
         </div>
       </div>
 
+      {role !== 'student' && (
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[220px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -228,15 +245,8 @@ export function UsersPanel() {
             className={`${input} pl-10 rounded-full`}
           />
         </div>
-        {role === 'student' && intakes.length > 0 && (
-          <select value={intakeFilter} onChange={(e) => setIntakeFilter(e.target.value)} aria-label="Filter by intake" className={`${input} w-auto rounded-full`}>
-            <option value="">All intakes</option>
-            {intakes.map((i) => (
-              <option key={i || 'none'} value={i}>{formatIntake(i || null)}</option>
-            ))}
-          </select>
-        )}
       </div>
+      )}
 
       <div className="flex items-center gap-3">
         <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${partition.chip}`}>
@@ -250,7 +260,20 @@ export function UsersPanel() {
         </div>
       </div>
 
-      {loading && users.length === 0 ? (
+      {role === 'student' ? (
+        <StudentsTable
+          students={shown}
+          query={query}
+          onQuery={setQuery}
+          intakes={intakes}
+          intake={intakeFilter}
+          onIntake={setIntakeFilter}
+          loading={loading}
+          onView={setViewing}
+          onEdit={setEditing}
+          onToggle={(u) => void toggleStatus(u)}
+        />
+      ) : loading && users.length === 0 ? (
         <p className="text-center text-xs text-slate-500 py-10">Loading…</p>
       ) : shown.length === 0 ? (
         <div className={`rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 py-10 text-center text-sm text-slate-500 ring-0 ${partition.ring}`}>
@@ -303,6 +326,21 @@ export function UsersPanel() {
           onSaved={() => {
             setEditing(null);
             void load();
+          }}
+        />
+      )}
+      {viewing && (
+        <StudentViewDialog
+          student={viewing}
+          onClose={() => setViewing(null)}
+          onEdit={() => {
+            setEditing(viewing);
+            setViewing(null);
+          }}
+          onReset={() => {
+            const u = viewing;
+            setViewing(null);
+            void resetPassword(u);
           }}
         />
       )}
@@ -604,5 +642,48 @@ function LecturerUnits({ lecturerId }: { lecturerId: string }) {
         A lecturer can teach any number of units. To take a unit away, assign it to another lecturer. New units are added under Course Units.
       </p>
     </fieldset>
+  );
+}
+
+/** A student's details at a glance. */
+function StudentViewDialog({ student: u, onClose, onEdit, onReset }: { student: AdminUserRow; onClose: () => void; onEdit: () => void; onReset: () => void }) {
+  const status = studentStatus(u);
+  const rows: Array<[string, string]> = [
+    ['Registration number', u.regNumber ?? '—'],
+    ['Email', u.email ?? '—'],
+    ['Programme', findProgramme(u.programmeCode ?? '')?.name ?? u.programmeCode ?? '—'],
+    ['Year of study', u.yearOfStudy ?? '—'],
+    ['Intake', formatIntake(u.intake)],
+    ['Signs in with', [u.hasPassword && 'Password', u.googleLinked && 'Google'].filter(Boolean).join(' · ') || 'Not yet'],
+    ['Account created', new Date(u.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })],
+  ];
+  return (
+    <Dialog title="Student details" onClose={onClose}>
+      <div className="flex items-center gap-4">
+        <UserAvatar userId={u.id} name={u.displayName} size="xl" />
+        <div className="min-w-0">
+          <h3 className="truncate text-lg font-bold text-slate-900 dark:text-white">{u.displayName}</h3>
+          <span className={`mt-1 inline-block px-3 py-0.5 rounded-full text-xs font-semibold ${status.style}`}>{status.label}</span>
+        </div>
+      </div>
+      <dl className="mt-4 divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+        {rows.map(([name, value]) => (
+          <div key={name} className="flex items-start justify-between gap-4 py-2">
+            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{name}</dt>
+            <dd className="text-right text-slate-900 dark:text-slate-100 break-words min-w-0">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-5 flex flex-wrap justify-end gap-2">
+        {u.status !== 'disabled' && (
+          <button type="button" onClick={onReset} className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">
+            <KeyRound className="w-4 h-4" /> Reset password
+          </button>
+        )}
+        <button type="button" onClick={onEdit} className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-xl bg-[#9E0B1E] hover:bg-[#7F0918] text-white">
+          <Pencil className="w-4 h-4" /> Edit
+        </button>
+      </div>
+    </Dialog>
   );
 }

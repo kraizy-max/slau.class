@@ -13,6 +13,7 @@ import { useToast } from '../../context/ToastContext';
 import { api, errorMessage } from '../../lib/api';
 import { useApiData } from '../../lib/useApiData';
 import { Dialog, FormError, inputClass, labelClass, primaryButton, secondaryButton, smallButton } from '../ui';
+import { UserAvatar } from '../UserAvatar';
 
 type View = 'pending' | 'all' | 'accounts';
 
@@ -145,8 +146,13 @@ function PaymentsTable({ status, query }: { status: 'pending' | ''; query: strin
               list.map((p) => (
                 <tr key={p.id} className="align-top">
                   <td className="px-4 py-3">
-                    <div className="font-medium text-slate-900 dark:text-white">{p.studentName}</div>
-                    <div className="text-[11px] font-inter text-slate-500 dark:text-slate-400">{p.regNumber}</div>
+                    <div className="flex items-center gap-2.5">
+                      <UserAvatar userId={p.studentId} name={p.studentName} size="md" />
+                      <div className="min-w-0">
+                        <div className="font-medium text-slate-900 dark:text-white">{p.studentName}</div>
+                        <div className="text-[11px] font-inter text-slate-500 dark:text-slate-400">{p.regNumber}</div>
+                      </div>
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-right font-inter tabular-nums font-semibold whitespace-nowrap">{formatUgx(p.amount)}</td>
                   <td className="px-4 py-3 text-xs">{PAYMENT_METHOD_LABEL[p.method]}</td>
@@ -367,8 +373,13 @@ function AccountsTable({ query }: { query: string }) {
               rows.map((r) => (
                 <tr key={r.studentId}>
                   <td className="px-4 py-3">
-                    <div className="font-medium text-slate-900 dark:text-white">{r.studentName}</div>
-                    <div className="text-[11px] font-inter text-slate-500 dark:text-slate-400">{r.regNumber}</div>
+                    <div className="flex items-center gap-2.5">
+                      <UserAvatar userId={r.studentId} name={r.studentName} size="md" />
+                      <div className="min-w-0">
+                        <div className="font-medium text-slate-900 dark:text-white">{r.studentName}</div>
+                        <div className="text-[11px] font-inter text-slate-500 dark:text-slate-400">{r.regNumber}</div>
+                      </div>
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-right font-inter tabular-nums text-xs whitespace-nowrap">
                     {r.clearance.fee === null ? '—' : r.clearance.fee.toLocaleString('en-UG')}

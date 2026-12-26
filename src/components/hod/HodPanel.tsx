@@ -7,8 +7,8 @@ import { useSignedIn } from '../../context/SessionContext';
 import { useToast } from '../../context/ToastContext';
 import { api, errorMessage } from '../../lib/api';
 import { useApiData } from '../../lib/useApiData';
+import { UserAvatar } from '../UserAvatar';
 
-const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');
 
 /** Head of department: find a student of the department and add or drop their modules. */
 export function HodPanel() {
@@ -81,9 +81,7 @@ export function HodPanel() {
                           : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[#9E0B1E]/40 hover:shadow-sm'
                       }`}
                     >
-                      <span className="w-10 h-10 shrink-0 rounded-2xl bg-gradient-to-br from-[#9E0B1E] to-[#5C0712] text-white text-sm font-bold flex items-center justify-center">
-                        {initialsOf(s.displayName)}
-                      </span>
+                      <UserAvatar userId={s.id} name={s.displayName} size="lg" rounded="xl" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold text-slate-900 dark:text-white">{s.displayName}</span>
                         <span className="block truncate text-[11px] font-inter text-slate-500">{s.regNumber}</span>
@@ -186,9 +184,7 @@ function StudentModules({
         <button type="button" onClick={onBack} aria-label="Back to students" className="lg:hidden p-1.5 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-800">
           <ChevronLeft className="w-5 h-5" />
         </button>
-        <span className="w-11 h-11 shrink-0 rounded-2xl bg-gradient-to-br from-[#9E0B1E] to-[#5C0712] text-white font-bold flex items-center justify-center">
-          {initialsOf(student.displayName)}
-        </span>
+        <UserAvatar userId={student.id} name={student.displayName} size="lg" rounded="xl" />
         <div className="min-w-0">
           <h3 className="truncate text-base font-bold text-slate-900 dark:text-white">{student.displayName}</h3>
           <p className="truncate text-xs font-inter text-slate-500">

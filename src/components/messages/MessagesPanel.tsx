@@ -7,6 +7,7 @@ import { useToast } from '../../context/ToastContext';
 import { api, errorMessage } from '../../lib/api';
 import { useApiData } from '../../lib/useApiData';
 import { inputClass, primaryButton, secondaryButton } from '../ui';
+import { UserAvatar } from '../UserAvatar';
 
 export interface ComposeIntent {
   /** Open a conversation with this person (or the first administrator, for "admin"). */
@@ -75,12 +76,17 @@ export function MessagesPanel({ intent, onIntentUsed }: { intent?: ComposeIntent
                     onClick={() => setActive(cv.contact)}
                     className={`w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 ${active?.id === cv.contact.id ? 'bg-rose-50/60 dark:bg-rose-950/20' : ''}`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">{cv.contact.displayName}</span>
-                      {cv.unread > 0 && <span className="text-[10px] font-bold font-inter px-1.5 py-0.5 rounded-full bg-[#9E0B1E] text-white">{cv.unread}</span>}
+                    <div className="flex items-center gap-3">
+                      <UserAvatar userId={cv.contact.id} name={cv.contact.displayName} size="lg" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">{cv.contact.displayName}</span>
+                          {cv.unread > 0 && <span className="text-[10px] font-bold font-inter px-1.5 py-0.5 rounded-full bg-[#9E0B1E] text-white">{cv.unread}</span>}
+                        </div>
+                        <div className="text-[11px] text-slate-500 truncate">{cv.contact.detail}</div>
+                        {cv.lastMessage && <div className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">{cv.lastMessage.body}</div>}
+                      </div>
                     </div>
-                    <div className="text-[11px] text-slate-500">{cv.contact.detail}</div>
-                    {cv.lastMessage && <div className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">{cv.lastMessage.body}</div>}
                   </button>
                 </li>
               ))}
@@ -131,8 +137,13 @@ function ContactPicker({ contacts, onPick, onCancel }: { contacts: Contact[]; on
         {list.map((c) => (
           <li key={c.id}>
             <button type="button" onClick={() => onPick(c)} className="w-full text-left px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/60">
-              <div className="text-sm font-medium text-slate-900 dark:text-white">{c.displayName}</div>
-              <div className="text-[11px] text-slate-500">{c.detail}</div>
+              <div className="flex items-center gap-3">
+                <UserAvatar userId={c.id} name={c.displayName} size="md" />
+                <div className="min-w-0">
+                  <div className="text-sm font-medium text-slate-900 dark:text-white truncate">{c.displayName}</div>
+                  <div className="text-[11px] text-slate-500 truncate">{c.detail}</div>
+                </div>
+              </div>
             </button>
           </li>
         ))}
@@ -216,9 +227,10 @@ function Thread({
         <button type="button" onClick={onBack} aria-label="Back to conversations" className="lg:hidden p-1 text-slate-500">
           <ArrowLeft className="w-4 h-4" />
         </button>
-        <div>
-          <div className="text-sm font-semibold text-slate-900 dark:text-white">{contact.displayName}</div>
-          <div className="text-[11px] text-slate-500">{contact.detail}</div>
+        <UserAvatar userId={contact.id} name={contact.displayName} size="lg" />
+        <div className="min-w-0">
+          <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">{contact.displayName}</div>
+          <div className="text-[11px] text-slate-500 truncate">{contact.detail}</div>
         </div>
       </div>
       <div className="flex-1 overflow-y-auto p-4 space-y-2 max-h-[55vh]">

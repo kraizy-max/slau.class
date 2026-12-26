@@ -23,15 +23,6 @@ export interface NavItem {
 const ROLE_LABEL = { student: 'Student', lecturer: 'Lecturer', admin: 'University Admin', bursar: 'Bursar' } as const;
 const AREA_LABEL = { student: 'Student Portal', lecturer: 'Lecturer Portal', admin: 'Administration', bursar: 'Bursar’s Office' } as const;
 
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join('');
-}
-
 export function PortalShell({
   navItems,
   activeTab,
@@ -95,7 +86,7 @@ export function PortalShell({
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
-          <Avatar initials={initials(user.displayName)} />
+          <Avatar />
           <span className="hidden lg:block text-xs font-semibold text-slate-900 dark:text-white max-w-[160px] truncate">{user.displayName}</span>
           <button
             type="button"
@@ -185,7 +176,7 @@ export function PortalShell({
         <div className="relative flex items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
           <div className="min-w-0">
             <img src="/slau-logo.png" alt="St. Lawrence University" className="h-8 w-auto max-w-[170px] object-contain dark:brightness-110" />
-            <div className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-600 dark:text-slate-300">{AREA_LABEL[user.role]}</div>
+            <div className="mt-1 text-[11px] leading-none font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">{AREA_LABEL[user.role]}</div>
           </div>
           <button
             type="button"
@@ -229,9 +220,7 @@ export function PortalShell({
 
         <div className="relative m-3 mt-2 p-3 rounded-2xl bg-white/45 dark:bg-white/5 border border-white/60 dark:border-white/10 space-y-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 shrink-0 rounded-full bg-[#9E0B1E] text-white text-xs font-bold flex items-center justify-center ring-2 ring-white/60 dark:ring-white/10">
-              {initials(user.displayName)}
-            </div>
+            <Avatar size="lg" badge />
             <div className="min-w-0">
               <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{user.displayName}</div>
               <div className="text-[10px] text-slate-600 dark:text-slate-400 truncate">{subtitle}</div>

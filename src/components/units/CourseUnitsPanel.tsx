@@ -8,6 +8,7 @@ import { useToast } from '../../context/ToastContext';
 import { api, errorMessage } from '../../lib/api';
 import { useApiData } from '../../lib/useApiData';
 import { Dialog, FormError, inputClass, labelClass, primaryButton, secondaryButton, smallButton } from '../ui';
+import { UserAvatar } from '../UserAvatar';
 
 /**
  * Administrators: every course unit, with full control (add, edit, assign the lecturer, delete).
@@ -507,9 +508,12 @@ function ClassListDialog({ unit, isAdmin, onClose, onChanged }: { unit: CourseUn
           <ul className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[50vh] overflow-y-auto">
             {students.map((s) => (
               <li key={s.id} className="py-2.5 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-sm font-medium text-slate-900 dark:text-white">{s.displayName}</div>
-                  <div className="text-xs font-inter text-slate-500 dark:text-slate-400">{s.regNumber ?? s.email}</div>
+                <div className="min-w-0 flex items-center gap-3">
+                  <UserAvatar userId={s.id} name={s.displayName} size="lg" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-slate-900 dark:text-white truncate">{s.displayName}</div>
+                    <div className="text-xs font-inter text-slate-500 dark:text-slate-400 truncate">{s.regNumber ?? s.email}</div>
+                  </div>
                 </div>
                 {isAdmin && (
                   <button type="button" onClick={() => void removeStudent(s)} className={`${smallButton} text-red-600 dark:text-red-400`}>

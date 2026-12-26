@@ -1,5 +1,7 @@
-import { BadgeCheck, Eye, EyeOff, HelpCircle, Lock, Moon, PhoneCall, Sun } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, BadgeCheck, BookOpenCheck, CalendarCheck, Eye, EyeOff, HelpCircle, Lock, Moon, Phone, PhoneCall, Sun, Wallet, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import '@fontsource-variable/playfair-display/wght-italic.css';
+import { FACULTIES } from '../../shared/programmes';
 import type { PublicConfig } from '../../shared/types';
 import { useSession } from '../context/SessionContext';
 import { useTheme } from '../context/ThemeContext';
@@ -19,10 +21,18 @@ const GOOGLE_ERRORS: Record<string, string> = {
 
 const REMEMBER_KEY = 'slau_remember_identifier';
 
-export function SignInPage({ config }: { config: PublicConfig }) {
-  const { refresh } = useSession();
-  const { theme, toggleTheme } = useTheme();
 
+const SERIF = "'Playfair Display Variable', Georgia, 'Times New Roman', serif";
+const NAV = [
+  { href: '#home', label: 'Home' },
+  { href: '#about', label: 'About' },
+  { href: '#programmes', label: 'Programmes' },
+  { href: '#contact', label: 'Contact' },
+];
+
+/** The sign-in form: registration number or email, password, and Google when it is set up. */
+function SignInForm({ config }: { config: PublicConfig }) {
+  const { refresh } = useSession();
   const [identifier, setIdentifier] = useState(() => localStorage.getItem(REMEMBER_KEY) ?? '');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(() => Boolean(localStorage.getItem(REMEMBER_KEY)));
@@ -63,255 +73,317 @@ export function SignInPage({ config }: { config: PublicConfig }) {
   const googleHref = `/api/auth/google/start${remember ? '?remember=1' : ''}`;
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
-        <div className="h-1 w-full bg-[#9E0B1E]" />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <div className="h-10 sm:h-11 shrink-0 flex items-center">
-            <img
-              src="/slau-logo.png"
-              alt="St. Lawrence University"
-              className="h-full w-auto max-w-[200px] sm:max-w-[250px] object-contain dark:brightness-110"
-            />
-          </div>
-          <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600 dark:text-slate-300">
-            <a href="#sign-in" className="hover:text-[#9E0B1E] dark:hover:text-rose-300 transition-colors">
-              Sign In
-            </a>
-            <a href="#capabilities" className="hover:text-[#9E0B1E] dark:hover:text-rose-300 transition-colors">
-              Features
-            </a>
-            <a href="#contact" className="hover:text-[#9E0B1E] dark:hover:text-rose-300 transition-colors">
-              Contact
-            </a>
-          </nav>
+    <div>
+    <div className="mb-6">
+      {config.activeSemester && (
+        <div className="text-[11px] font-semibold tracking-wider uppercase text-[#9E0B1E] dark:text-rose-400 mb-1.5">
+          {config.activeSemester}
+        </div>
+      )}
+      <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
+        Welcome back
+      </h1>
+      <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+        Students sign in with their registration number. Staff sign in with their university email.
+      </p>
+    </div>
+
+    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      <div>
+        <label
+          htmlFor="identifier"
+          className="block text-[11px] font-semibold tracking-wider uppercase text-slate-600 dark:text-slate-300 mb-1.5"
+        >
+          Registration Number or Email
+        </label>
+        <div className="relative">
+          <BadgeCheck className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            id="identifier"
+            type="text"
+            required
+            autoComplete="username"
+              autoFocus={!identifier}
+            autoCapitalize="characters"
+            spellCheck={false}
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
+            placeholder="BAIT/2025/001 or name@slau.ac.ug"
+            className="w-full pl-10 pr-3.5 py-2.5 text-sm font-inter rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#9E0B1E] dark:focus:ring-rose-400"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label
+          htmlFor="password"
+          className="block text-[11px] font-semibold tracking-wider uppercase text-slate-600 dark:text-slate-300 mb-1.5"
+        >
+          Password
+        </label>
+        <div className="relative">
+          <Lock className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            id="password"
+            type={showPassword ? 'text' : 'password'}
+            required
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Enter your password"
+            className="w-full pl-10 pr-10 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#9E0B1E] dark:focus:ring-rose-400"
+          />
           <button
             type="button"
-            onClick={toggleTheme}
-            aria-label="Toggle dark mode"
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            onClick={() => setShowPassword((s) => !s)}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
           >
-            {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            <span className="hidden sm:inline">{theme === 'dark' ? 'Light' : 'Dark'}</span>
+            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           </button>
         </div>
-      </header>
+      </div>
 
-      <main id="sign-in" className="flex-1 max-w-7xl w-full mx-auto px-0 sm:px-6 lg:px-8 sm:py-10 lg:py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 lg:gap-8 items-stretch">
-          <div className="lg:hidden relative h-48 sm:h-60 w-full overflow-hidden bg-slate-900">
-            <img src="/slau-procession.jpg" alt="" className="w-full h-full object-cover object-top" />
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-slate-950/20 to-transparent" />
+      <div className="flex items-center justify-between gap-2 pt-0.5">
+        <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={remember}
+            onChange={(e) => setRemember(e.target.checked)}
+            className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-[#9E0B1E]"
+          />
+          <span>Remember me</span>
+        </label>
+        <button
+          type="button"
+          onClick={() => setHelpOpen((o) => !o)}
+          className="text-xs font-semibold text-[#9E0B1E] dark:text-rose-400 hover:underline whitespace-nowrap"
+        >
+          Forgot password?
+        </button>
+      </div>
+
+      {helpOpen && (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-3.5 text-xs text-slate-600 dark:text-slate-300 space-y-1">
+          <div className="font-semibold flex items-center gap-1.5 text-slate-900 dark:text-white">
+            <HelpCircle className="w-3.5 h-3.5 text-[#9E0B1E] dark:text-rose-400" />
+            <span>Password help</span>
           </div>
+          <p>
+            Ask the university administration for a new password link, or email{' '}
+            <a href="mailto:info@slau.ac.ug" className="font-semibold underline text-[#9E0B1E] dark:text-rose-300">
+              info@slau.ac.ug
+            </a>
+            . If your account has a registered email, you can also use Continue with Google.
+          </p>
+        </div>
+      )}
 
-          <div className="lg:col-span-5 -mt-6 lg:mt-0 relative z-10 flex flex-col justify-between bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-2xl p-6 sm:p-8">
-            <div>
-              <div className="mb-6">
-                {config.activeSemester && (
-                  <div className="text-[11px] font-semibold tracking-wider uppercase text-[#9E0B1E] dark:text-rose-400 mb-1.5">
-                    {config.activeSemester}
-                  </div>
-                )}
-                <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
-                  Welcome back
-                </h1>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                  Students sign in with their registration number. Staff sign in with their university email.
-                </p>
-              </div>
+      <button
+        type="submit"
+        disabled={submitting}
+        className="w-full py-2.5 px-4 text-sm font-semibold rounded-xl bg-[#9E0B1E] hover:bg-[#7F0918] text-white disabled:opacity-50 transition-colors"
+      >
+        {submitting ? 'Signing in...' : 'Sign In'}
+      </button>
+    </form>
 
-              <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-                <div>
-                  <label
-                    htmlFor="identifier"
-                    className="block text-[11px] font-semibold tracking-wider uppercase text-slate-600 dark:text-slate-300 mb-1.5"
-                  >
-                    Registration Number or Email
-                  </label>
-                  <div className="relative">
-                    <BadgeCheck className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      id="identifier"
-                      type="text"
-                      required
-                      autoComplete="username"
-                      autoCapitalize="characters"
-                      spellCheck={false}
-                      value={identifier}
-                      onChange={(e) => setIdentifier(e.target.value)}
-                      placeholder="BAIT/2025/001 or name@slau.ac.ug"
-                      className="w-full pl-10 pr-3.5 py-2.5 text-sm font-inter rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#9E0B1E] dark:focus:ring-rose-400"
-                    />
-                  </div>
-                </div>
+    {error && (
+      <div
+        role="alert"
+        className="mt-4 text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-xl p-3.5"
+      >
+        {error}
+      </div>
+    )}
 
-                <div>
-                  <label
-                    htmlFor="password"
-                    className="block text-[11px] font-semibold tracking-wider uppercase text-slate-600 dark:text-slate-300 mb-1.5"
-                  >
-                    Password
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      id="password"
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Enter your password"
-                      className="w-full pl-10 pr-10 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#9E0B1E] dark:focus:ring-rose-400"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((s) => !s)}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
+    {config.googleSignInEnabled && (
+      <>
+        <div className="my-5 flex items-center gap-3">
+          <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+          <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">or</span>
+          <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+        </div>
+        <a
+          href={googleHref}
+          className="w-full py-2.5 px-4 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center justify-center gap-2"
+        >
+          <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" />
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z" />
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z" />
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z" />
+          </svg>
+          <span>Continue with Google</span>
+        </a>
+      </>
+    )}
+      <div className="mt-6 pt-4 border-t border-slate-200/80 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <a href="tel:+256756949551" className="inline-flex items-center gap-1.5 hover:text-[#9E0B1E] dark:hover:text-rose-300 transition-colors">
+          <PhoneCall className="w-3.5 h-3.5" />
+          <span className="font-inter">+256 756 949 551</span>
+        </a>
+        <span>Admissions &amp; Support</span>
+      </div>
+    </div>
+  );
+}
 
-                <div className="flex items-center justify-between gap-2 pt-0.5">
-                  <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={remember}
-                      onChange={(e) => setRemember(e.target.checked)}
-                      className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-[#9E0B1E]"
-                    />
-                    <span>Remember me</span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setHelpOpen((o) => !o)}
-                    className="text-xs font-semibold text-[#9E0B1E] dark:text-rose-400 hover:underline whitespace-nowrap"
-                  >
-                    Forgot password?
-                  </button>
-                </div>
+const pill =
+  'inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-[#f6ece7] text-slate-900 font-semibold shadow-lg shadow-black/20 hover:bg-white transition-colors';
 
-                {helpOpen && (
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-3.5 text-xs text-slate-600 dark:text-slate-300 space-y-1">
-                    <div className="font-semibold flex items-center gap-1.5 text-slate-900 dark:text-white">
-                      <HelpCircle className="w-3.5 h-3.5 text-[#9E0B1E] dark:text-rose-400" />
-                      <span>Password help</span>
-                    </div>
-                    <p>
-                      Ask the university administration for a new password link, or email{' '}
-                      <a href="mailto:info@slau.ac.ug" className="font-semibold underline text-[#9E0B1E] dark:text-rose-300">
-                        info@slau.ac.ug
-                      </a>
-                      . If your account has a registered email, you can also use Continue with Google.
-                    </p>
-                  </div>
-                )}
+/**
+ * The landing page: a full-screen picture of the university with the sign-in one tap away
+ * (a frosted window over the page), then short sections about the university, its programmes
+ * and how to reach it.
+ */
+export function SignInPage({ config }: { config: PublicConfig }) {
+  const { theme, toggleTheme } = useTheme();
+  const [signInOpen, setSignInOpen] = useState(
+    () => new URLSearchParams(window.location.search).has('auth_error') || window.location.hash === '#sign-in'
+  );
 
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full py-2.5 px-4 text-sm font-semibold rounded-xl bg-[#9E0B1E] hover:bg-[#7F0918] text-white disabled:opacity-50 transition-colors"
-                >
-                  {submitting ? 'Signing in...' : 'Sign In'}
-                </button>
-              </form>
+  useEffect(() => {
+    if (!signInOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSignInOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [signInOpen]);
 
-              {error && (
-                <div
-                  role="alert"
-                  className="mt-4 text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-xl p-3.5"
-                >
-                  {error}
-                </div>
-              )}
+  return (
+    <div className="min-h-screen bg-[#f7ede8] dark:bg-[#15100e] text-slate-900 dark:text-slate-100">
+      <div className="p-3 sm:p-5">
+        {/* a thin copper edge around the picture, like a polished frame */}
+        <div className="rounded-[2rem] sm:rounded-[2.25rem] p-[2px] bg-gradient-to-br from-[#e6b08a] via-[#8c5a3c] to-[#d9a07a] shadow-[0_30px_80px_-30px_rgba(120,60,30,0.55)]">
+          <section
+            id="home"
+            className="relative isolate overflow-hidden rounded-[calc(2rem-2px)] sm:rounded-[calc(2.25rem-2px)] min-h-[640px] h-[calc(100svh-1.75rem)] sm:h-[calc(100svh-2.75rem)] max-h-[900px] flex flex-col text-white"
+          >
+            <img src="/slau-procession.jpg" alt="" className="absolute inset-0 -z-20 w-full h-full object-cover object-[62%_18%]" />
+            <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0b0605]/90 via-[#0b0605]/55 to-[#0b0605]/35 sm:hidden" />
+            <div aria-hidden="true" className="absolute inset-0 -z-10 hidden sm:block bg-[linear-gradient(90deg,rgba(11,6,5,0.9)_0%,rgba(11,6,5,0.68)_36%,rgba(11,6,5,0.12)_72%),linear-gradient(0deg,rgba(11,6,5,0.55)_0%,transparent_38%)]" />
 
-              {config.googleSignInEnabled && (
-                <>
-                  <div className="my-5 flex items-center gap-3">
-                    <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
-                    <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">or</span>
-                    <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
-                  </div>
-                  <a
-                    href={googleHref}
-                    className="w-full py-2.5 px-4 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center justify-center gap-2"
-                  >
-                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                      <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" />
-                      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z" />
-                      <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z" />
-                      <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z" />
-                    </svg>
-                    <span>Continue with Google</span>
-                  </a>
-                </>
-              )}
-            </div>
-
-            <div className="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-              <a
-                href="tel:+256756949551"
-                className="inline-flex items-center gap-1.5 hover:text-[#9E0B1E] dark:hover:text-rose-300 transition-colors"
-              >
-                <PhoneCall className="w-3.5 h-3.5" />
-                <span className="font-inter">+256 756 949 551</span>
+            <header className="relative z-10 flex items-center justify-between gap-2 sm:gap-3 px-4 sm:px-10 lg:px-14 pt-4 sm:pt-7">
+              <a href="#home" aria-label="St. Lawrence University" className="inline-flex items-center rounded-full bg-white/95 px-3 sm:px-3.5 py-1.5 shadow-lg shadow-black/20">
+                <img src="/slau-logo.png" alt="St. Lawrence University" className="h-6 sm:h-9 w-auto max-w-[112px] sm:max-w-[190px] object-contain" />
               </a>
-              <span>Admissions &amp; Support</span>
-            </div>
-          </div>
-
-          <div className="hidden lg:flex lg:col-span-7 relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 min-h-[580px] bg-slate-900">
-            <img
-              src="/slau-procession.jpg"
-              alt="St. Lawrence University academic procession in Kampala"
-              className="w-full h-full object-cover object-top"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/25 to-transparent flex flex-col justify-end p-8 lg:p-10 text-white">
-              <div className="text-[11px] font-semibold uppercase tracking-widest text-amber-300 mb-2">
-                Kampala, Uganda · Academic Portal
+              <nav aria-label="Sections" className="hidden md:flex items-center gap-9 text-sm text-white/85">
+                {NAV.map((item, i) => (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    className={`pb-1.5 transition-colors hover:text-white ${i === 0 ? 'text-white border-b-2 border-white' : 'border-b-2 border-transparent'}`}
+                  >
+                    {item.label}
+                  </a>
+                ))}
+              </nav>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label="Toggle dark mode"
+                  className="grid place-items-center w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-white/30 bg-white/10 backdrop-blur text-white hover:bg-white/20 transition-colors"
+                >
+                  {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                </button>
+                <button type="button" onClick={() => setSignInOpen(true)} className={`${pill} px-4 sm:px-5 py-2 sm:py-2.5 text-[13px] sm:text-sm`}>
+                  Sign in <ArrowUpRight className="w-4 h-4" />
+                </button>
               </div>
-              <h2 className="text-3xl font-bold tracking-tight text-balance max-w-xl leading-tight mb-2.5">
-                Course Registration, Attendance &amp; Academic Records
-              </h2>
-              <p className="text-sm text-slate-200 max-w-lg leading-relaxed">
-                Light Your Candle · For ICT and Entrepreneurship — Committed to affordable, quality and transformative
-                higher education since 2006.
+            </header>
+
+            <div className="relative z-10 flex-1 flex flex-col justify-center px-6 sm:px-10 lg:px-14 pb-24">
+              <p className="text-[11px] sm:text-sm tracking-[0.34em] uppercase text-white/80">St. Lawrence University</p>
+              <h1 className="mt-4 sm:mt-6 font-display font-extrabold tracking-tight leading-[1.03] text-[2.7rem] sm:text-6xl lg:text-7xl xl:text-[5.4rem]">
+                Light Your Candle.
+                <br />
+                <span className="italic font-medium text-[#f3dcc8]" style={{ fontFamily: SERIF }}>Go Further.</span>
+              </h1>
+              <p className="mt-5 sm:mt-6 text-sm sm:text-lg text-white/85 max-w-lg">
+                Your classes, grades, attendance and fees, all in one place.
               </p>
+              <div className="mt-8 sm:mt-10 flex flex-wrap items-center gap-x-6 gap-y-4">
+                <button type="button" onClick={() => setSignInOpen(true)} className={`${pill} pl-7 pr-6 py-3.5 text-sm sm:text-base`}>
+                  Sign in to the portal <ArrowUpRight className="w-4 h-4" />
+                </button>
+                <a href="tel:+256756949551" className="group inline-flex items-center gap-3 text-sm text-white/90 hover:text-white">
+                  <span className="grid place-items-center w-12 h-12 rounded-full border border-white/70 bg-white/5 backdrop-blur group-hover:bg-white/15 transition-colors">
+                    <Phone className="w-5 h-5" />
+                  </span>
+                  Call admissions
+                </a>
+              </div>
             </div>
+
+            <a href="#about" className="absolute z-10 bottom-6 sm:bottom-8 left-6 sm:left-10 lg:left-14 inline-flex items-center gap-3 text-sm text-white/85 hover:text-white">
+              <span className="h-9 w-px bg-white/70" aria-hidden="true" />
+              Scroll Down <ArrowDown className="w-4 h-4" />
+            </a>
+          </section>
+        </div>
+      </div>
+
+      <section id="about" className="scroll-mt-4 max-w-7xl mx-auto px-5 sm:px-8 py-16 sm:py-24">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+          <div className="lg:col-span-5">
+            <p className="text-[11px] tracking-[0.3em] uppercase font-semibold text-[#9E0B1E] dark:text-rose-400">About</p>
+            <h2 className="mt-3 text-3xl sm:text-4xl font-display font-bold leading-tight tracking-tight">
+              Higher education that is{' '}
+              <span className="italic font-medium text-[#9E0B1E] dark:text-rose-300" style={{ fontFamily: SERIF }}>affordable</span>, quality and transformative.
+            </h2>
+            <p className="mt-4 text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
+              Since 2006, St. Lawrence University has taught students from its Kampala campus in Kawempe. The portal brings your studies together, so you can spend your time learning.
+            </p>
+          </div>
+          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {[
+              { Icon: BookOpenCheck, title: 'Modules & coursework', text: 'Register for the semester, read lecture notes and submit your work online.' },
+              { Icon: CalendarCheck, title: 'Attendance & grades', text: 'Follow your weekly attendance and see your marks as soon as they are in.' },
+              { Icon: Wallet, title: 'Fees & messages', text: 'Track your tuition, send payments for checking and message your lecturers.' },
+            ].map(({ Icon, title, text }) => (
+              <div key={title} className="rounded-2xl border border-[#c58a6a]/30 dark:border-white/10 bg-white/70 dark:bg-white/5 p-5 backdrop-blur">
+                <span className="grid place-items-center w-10 h-10 rounded-xl bg-[#9E0B1E] text-white">
+                  <Icon className="w-5 h-5" />
+                </span>
+                <h3 className="mt-4 text-sm font-semibold">{title}</h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">{text}</p>
+              </div>
+            ))}
           </div>
         </div>
+      </section>
 
-        <section
-          id="capabilities"
-          className="mt-12 px-6 sm:px-0 pt-8 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-8"
-        >
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-1.5">Semester Modules &amp; Coursework</h3>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              Select programme modules for the active semester, access lecture notes, and submit coursework or
-              examination answer sheets online.
-            </p>
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-1.5">Attendance &amp; Grade Records</h3>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              Review weekly lecture attendance trends, continuous assessment marks, and downloadable academic
-              transcripts.
-            </p>
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-1.5">Tuition Clearance &amp; Messaging</h3>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              Track semester tuition balances, submit payments for verification, and message course lecturers directly.
-            </p>
-          </div>
-        </section>
-      </main>
+      <section id="programmes" className="scroll-mt-4 max-w-7xl mx-auto px-5 sm:px-8 pb-16 sm:pb-24">
+        <p className="text-[11px] tracking-[0.3em] uppercase font-semibold text-[#9E0B1E] dark:text-rose-400">Programmes</p>
+        <h2 className="mt-3 text-3xl sm:text-4xl font-display font-bold tracking-tight">
+          Find your{' '}
+          <span className="italic font-medium text-[#9E0B1E] dark:text-rose-300" style={{ fontFamily: SERIF }}>faculty</span>
+        </h2>
+        <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {FACULTIES.map((faculty) => (
+            <article key={faculty.name} className="rounded-2xl border border-[#c58a6a]/30 dark:border-white/10 bg-white/70 dark:bg-white/5 p-5 backdrop-blur">
+              <h3 className="text-sm font-bold leading-snug">{faculty.name}</h3>
+              <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">{faculty.programmes.length} programmes</p>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {faculty.programmes.map((programme) => (
+                  <span
+                    key={programme.code}
+                    title={programme.name}
+                    className="rounded-full bg-[#9E0B1E]/10 dark:bg-rose-400/15 px-2.5 py-1 text-[11px] font-inter font-semibold text-[#9E0B1E] dark:text-rose-200"
+                  >
+                    {programme.code}
+                  </span>
+                ))}
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
 
-      <footer id="contact" className="bg-slau-gradient text-white mt-14">
+      <footer id="contact" className="scroll-mt-4 bg-slau-gradient text-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
             <div className="md:col-span-5 space-y-2">
@@ -351,6 +423,30 @@ export function SignInPage({ config }: { config: PublicConfig }) {
           </div>
         </div>
       </footer>
+
+      {signInOpen && (
+        <div
+          className="fixed inset-0 z-[60] grid place-items-center overflow-y-auto p-4 bg-black/45 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Sign in"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setSignInOpen(false);
+          }}
+        >
+          <div className="relative my-8 w-full max-w-md rounded-3xl border border-white/50 dark:border-white/10 bg-white/85 dark:bg-slate-900/80 backdrop-blur-2xl shadow-2xl shadow-black/30 p-6 sm:p-8">
+            <button
+              type="button"
+              onClick={() => setSignInOpen(false)}
+              aria-label="Close"
+              className="absolute top-4 right-4 grid place-items-center w-9 h-9 rounded-full bg-white/70 dark:bg-white/10 text-slate-600 dark:text-slate-200 hover:bg-white dark:hover:bg-white/20 transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <SignInForm config={config} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

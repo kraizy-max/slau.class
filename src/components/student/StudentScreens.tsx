@@ -10,6 +10,7 @@ import { api, errorMessage } from '../../lib/api';
 import { useApiData } from '../../lib/useApiData';
 import { UnitDocumentsList } from '../documents/Documents';
 import { ModuleCard } from './ModuleCard';
+import { Avatar } from '../Avatar';
 
 const STATUS_LABEL: Record<Semester['status'], string> = {
   open: 'Open for registration',
@@ -50,12 +51,17 @@ export function StudentOverview({ onOpenModules, onOpenDocuments }: { onOpenModu
   return (
     <div className="space-y-5">
       <div className="rounded-2xl overflow-hidden bg-slau-gradient text-white px-5 py-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <div className="text-xs text-amber-200 font-medium">{settings.activeSemester}</div>
-          <h1 className="text-lg sm:text-xl font-bold mt-0.5">Welcome, {user.displayName}</h1>
-          <div className="text-xs text-white/85 mt-0.5">
-            <span className="font-inter">{user.regNumber}</span> · {programme?.name ?? '—'}
-            {user.yearOfStudy ? ` · ${user.yearOfStudy}` : ''}
+        <div className="min-w-0 flex items-center gap-3.5">
+          <span className="rounded-full ring-2 ring-white/40">
+            <Avatar size="xl" badge />
+          </span>
+          <div className="min-w-0">
+            <div className="text-xs text-amber-200 font-medium">{settings.activeSemester}</div>
+            <h1 className="text-lg sm:text-xl font-bold mt-0.5">Welcome, {user.displayName}</h1>
+            <div className="text-xs text-white/85 mt-0.5">
+              <span className="font-inter">{user.regNumber}</span> · {programme?.name ?? '—'}
+              {user.yearOfStudy ? ` · ${user.yearOfStudy}` : ''}
+            </div>
           </div>
         </div>
         <div className="flex gap-2">

@@ -5,6 +5,7 @@ import { useToast } from '../../context/ToastContext';
 import { api, errorMessage } from '../../lib/api';
 import { useApiData } from '../../lib/useApiData';
 import { Dialog, FormError, inputClass, labelClass, primaryButton, secondaryButton, smallButton } from '../ui';
+import { UserAvatar } from '../UserAvatar';
 
 export function BursariesPanel() {
   const toast = useToast();
@@ -75,8 +76,13 @@ export function BursariesPanel() {
               list.map((b) => (
                 <tr key={b.id} className="align-top">
                   <td className="px-4 py-3">
-                    <div className="font-medium text-slate-900 dark:text-white">{b.studentName}</div>
-                    <div className="text-[11px] font-inter text-slate-500 dark:text-slate-400">{b.regNumber}</div>
+                    <div className="flex items-center gap-2.5">
+                      <UserAvatar userId={b.studentId} name={b.studentName} size="md" />
+                      <div className="min-w-0">
+                        <div className="font-medium text-slate-900 dark:text-white">{b.studentName}</div>
+                        <div className="text-[11px] font-inter text-slate-500 dark:text-slate-400">{b.regNumber}</div>
+                      </div>
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-xs">
                     <div className="font-medium text-slate-900 dark:text-white">{b.sponsorName}</div>
