@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { useSignedIn } from '../context/SessionContext';
 import { useToast } from '../context/ToastContext';
 import { api, errorMessage } from '../lib/api';
+import { Logo } from './Logo';
 
 /**
  * Shown after signing in with the default password. The server refuses every
@@ -40,7 +41,7 @@ export function FirstPasswordPage() {
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-slate-50 dark:bg-slate-950">
-      <img src="/slau-logo.png" alt="St. Lawrence University" className="h-11 w-auto mb-6 dark:brightness-110" />
+      <Logo className="h-11 w-auto mb-6" />
       <form
         onSubmit={handleSubmit}
         noValidate

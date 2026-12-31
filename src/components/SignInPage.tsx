@@ -6,6 +6,7 @@ import type { PublicConfig } from '../../shared/types';
 import { useSession } from '../context/SessionContext';
 import { useTheme } from '../context/ThemeContext';
 import { api, errorMessage } from '../lib/api';
+import { Logo } from './Logo';
 
 const GOOGLE_ERRORS: Record<string, string> = {
   no_account:
@@ -254,22 +255,23 @@ export function SignInPage({ config }: { config: PublicConfig }) {
 
   return (
     <div className="min-h-screen bg-[#f7ede8] dark:bg-[#15100e] text-slate-900 dark:text-slate-100">
-      <div className="p-3 sm:p-5">
+      <div className="p-2.5 sm:p-5">
         {/* a thin copper edge around the picture, like a polished frame */}
-        <div className="rounded-[2rem] sm:rounded-[2.25rem] p-[2px] bg-gradient-to-br from-[#e6b08a] via-[#8c5a3c] to-[#d9a07a] shadow-[0_30px_80px_-30px_rgba(120,60,30,0.55)]">
+        <div className="rounded-[1.9rem] sm:rounded-[2.25rem] p-[2px] bg-gradient-to-br from-[#e6b08a] via-[#8c5a3c] to-[#d9a07a] shadow-[0_30px_80px_-30px_rgba(120,60,30,0.55)]">
           <section
             id="home"
-            className="relative isolate overflow-hidden rounded-[calc(2rem-2px)] sm:rounded-[calc(2.25rem-2px)] min-h-[640px] h-[calc(100svh-1.75rem)] sm:h-[calc(100svh-2.75rem)] max-h-[900px] flex flex-col text-white"
+            className="relative isolate overflow-hidden rounded-[calc(1.9rem-2px)] sm:rounded-[calc(2.25rem-2px)] min-h-[600px] h-[calc(100svh-1.5rem)] sm:h-[calc(100svh-2.75rem)] max-h-[900px] flex flex-col text-white"
           >
-            <img src="/slau-procession.jpg" alt="" className="absolute inset-0 -z-20 w-full h-full object-cover object-[62%_18%]" />
-            <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0b0605]/90 via-[#0b0605]/55 to-[#0b0605]/35 sm:hidden" />
+            <img src="/slau-procession.jpg" alt="" className="absolute inset-x-0 top-0 -z-20 w-full h-full object-cover object-[50%_50%] sm:object-[62%_18%] max-sm:-top-[17%] max-sm:h-[117%]" />
+            {/* phones: clear picture on top, fading to dark behind the words at the bottom */}
+            <div aria-hidden="true" className="absolute inset-0 -z-10 sm:hidden bg-[linear-gradient(180deg,rgba(11,6,5,0.62)_0%,rgba(11,6,5,0.08)_26%,rgba(11,6,5,0.12)_42%,rgba(11,6,5,0.78)_66%,rgba(11,6,5,0.96)_100%)]" />
             <div aria-hidden="true" className="absolute inset-0 -z-10 hidden sm:block bg-[linear-gradient(90deg,rgba(11,6,5,0.9)_0%,rgba(11,6,5,0.68)_36%,rgba(11,6,5,0.12)_72%),linear-gradient(0deg,rgba(11,6,5,0.55)_0%,transparent_38%)]" />
 
             <header className="relative z-10 flex items-center justify-between gap-2 sm:gap-3 px-4 sm:px-10 lg:px-14 pt-4 sm:pt-7">
-              <a href="#home" aria-label="St. Lawrence University" className="inline-flex items-center rounded-full bg-white/95 px-3 sm:px-3.5 py-1.5 shadow-lg shadow-black/20">
-                <img src="/slau-logo.png" alt="St. Lawrence University" className="h-6 sm:h-9 w-auto max-w-[112px] sm:max-w-[190px] object-contain" />
+              <a href="#home" aria-label="St. Lawrence University" className="inline-flex items-center drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]">
+                <Logo tone="light" className="h-8 sm:h-10 w-auto max-w-[52vw] sm:max-w-[230px] object-contain" />
               </a>
-              <nav aria-label="Sections" className="hidden md:flex items-center gap-9 text-sm text-white/85">
+              <nav aria-label="Sections" className="hidden lg:flex items-center gap-9 text-sm text-white/85">
                 {NAV.map((item, i) => (
                   <a
                     key={item.href}
@@ -285,7 +287,7 @@ export function SignInPage({ config }: { config: PublicConfig }) {
                   type="button"
                   onClick={toggleTheme}
                   aria-label="Toggle dark mode"
-                  className="grid place-items-center w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-white/30 bg-white/10 backdrop-blur text-white hover:bg-white/20 transition-colors"
+                  className="hidden sm:grid place-items-center w-10 h-10 rounded-full border border-white/30 bg-white/10 backdrop-blur text-white hover:bg-white/20 transition-colors"
                 >
                   {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
                 </button>
@@ -295,30 +297,33 @@ export function SignInPage({ config }: { config: PublicConfig }) {
               </div>
             </header>
 
-            <div className="relative z-10 flex-1 flex flex-col justify-center px-6 sm:px-10 lg:px-14 pb-24">
-              <p className="text-[11px] sm:text-sm tracking-[0.34em] uppercase text-white/80">St. Lawrence University</p>
-              <h1 className="mt-4 sm:mt-6 font-display font-extrabold tracking-tight leading-[1.03] text-[2.7rem] sm:text-6xl lg:text-7xl xl:text-[5.4rem]">
+            <div className="relative z-10 flex-1 flex flex-col justify-end sm:justify-center px-5 sm:px-10 lg:px-14 pb-6 sm:pb-24">
+              <p className="text-[11px] sm:text-sm tracking-[0.3em] sm:tracking-[0.34em] uppercase text-white/75">
+                <span className="sm:hidden">Kampala · Since 2006</span>
+                <span className="hidden sm:inline">St. Lawrence University</span>
+              </p>
+              <h1 className="mt-3 sm:mt-6 font-display font-extrabold tracking-tight leading-[1.04] text-[2.3rem] min-[360px]:text-[2.55rem] sm:text-6xl lg:text-7xl xl:text-[5.4rem]">
                 Light Your Candle.
                 <br />
                 <span className="italic font-medium text-[#f3dcc8]" style={{ fontFamily: SERIF }}>Go Further.</span>
               </h1>
-              <p className="mt-5 sm:mt-6 text-sm sm:text-lg text-white/85 max-w-lg">
+              <p className="mt-3 sm:mt-6 text-[15px] sm:text-lg leading-relaxed text-white/80 sm:text-white/85 max-w-lg">
                 Your classes, grades, attendance and fees, all in one place.
               </p>
-              <div className="mt-8 sm:mt-10 flex flex-wrap items-center gap-x-6 gap-y-4">
-                <button type="button" onClick={() => setSignInOpen(true)} className={`${pill} pl-7 pr-6 py-3.5 text-sm sm:text-base`}>
+              <div className="mt-5 sm:mt-10 flex items-center gap-3 sm:gap-6">
+                <button type="button" onClick={() => setSignInOpen(true)} className={`${pill} flex-1 min-w-0 sm:flex-none justify-center px-4 min-[360px]:pl-7 min-[360px]:pr-6 sm:pl-7 sm:pr-6 py-4 sm:py-3.5 text-[14px] min-[360px]:text-[15px] sm:text-base`}>
                   Sign in to the portal <ArrowUpRight className="w-4 h-4" />
                 </button>
-                <a href="tel:+256756949551" className="group inline-flex items-center gap-3 text-sm text-white/90 hover:text-white">
-                  <span className="grid place-items-center w-12 h-12 rounded-full border border-white/70 bg-white/5 backdrop-blur group-hover:bg-white/15 transition-colors">
+                <a href="tel:+256756949551" className="group inline-flex shrink-0 items-center gap-3 text-sm text-white/90 hover:text-white">
+                  <span className="grid place-items-center w-12 h-12 min-[360px]:w-[3.25rem] min-[360px]:h-[3.25rem] sm:w-12 sm:h-12 rounded-full border border-white/50 sm:border-white/70 bg-white/10 sm:bg-white/5 backdrop-blur group-hover:bg-white/20 transition-colors">
                     <Phone className="w-5 h-5" />
                   </span>
-                  Call admissions
+                  <span className="sr-only sm:not-sr-only">Call admissions</span>
                 </a>
               </div>
             </div>
 
-            <a href="#about" className="absolute z-10 bottom-6 sm:bottom-8 left-6 sm:left-10 lg:left-14 inline-flex items-center gap-3 text-sm text-white/85 hover:text-white">
+            <a href="#about" className="hidden sm:inline-flex absolute z-10 bottom-8 left-10 lg:left-14 items-center gap-3 text-sm text-white/85 hover:text-white">
               <span className="h-9 w-px bg-white/70" aria-hidden="true" />
               Scroll Down <ArrowDown className="w-4 h-4" />
             </a>
@@ -326,7 +331,7 @@ export function SignInPage({ config }: { config: PublicConfig }) {
         </div>
       </div>
 
-      <section id="about" className="scroll-mt-4 max-w-7xl mx-auto px-5 sm:px-8 py-16 sm:py-24">
+      <section id="about" className="scroll-mt-4 max-w-7xl mx-auto px-5 sm:px-8 py-12 sm:py-24">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
           <div className="lg:col-span-5">
             <p className="text-[11px] tracking-[0.3em] uppercase font-semibold text-[#9E0B1E] dark:text-rose-400">About</p>
@@ -344,19 +349,21 @@ export function SignInPage({ config }: { config: PublicConfig }) {
               { Icon: CalendarCheck, title: 'Attendance & grades', text: 'Follow your weekly attendance and see your marks as soon as they are in.' },
               { Icon: Wallet, title: 'Fees & messages', text: 'Track your tuition, send payments for checking and message your lecturers.' },
             ].map(({ Icon, title, text }) => (
-              <div key={title} className="rounded-2xl border border-[#c58a6a]/30 dark:border-white/10 bg-white/70 dark:bg-white/5 p-5 backdrop-blur">
-                <span className="grid place-items-center w-10 h-10 rounded-xl bg-[#9E0B1E] text-white">
+              <div key={title} className="flex sm:block items-start gap-4 rounded-2xl border border-[#c58a6a]/30 dark:border-white/10 bg-white/70 dark:bg-white/5 p-4 sm:p-5 backdrop-blur">
+                <span className="grid shrink-0 place-items-center w-10 h-10 rounded-xl bg-[#9E0B1E] text-white">
                   <Icon className="w-5 h-5" />
                 </span>
-                <h3 className="mt-4 text-sm font-semibold">{title}</h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">{text}</p>
+                <div>
+                  <h3 className="sm:mt-4 text-sm font-semibold">{title}</h3>
+                  <p className="mt-1 sm:mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">{text}</p>
+                </div>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      <section id="programmes" className="scroll-mt-4 max-w-7xl mx-auto px-5 sm:px-8 pb-16 sm:pb-24">
+      <section id="programmes" className="scroll-mt-4 max-w-7xl mx-auto px-5 sm:px-8 pb-12 sm:pb-24">
         <p className="text-[11px] tracking-[0.3em] uppercase font-semibold text-[#9E0B1E] dark:text-rose-400">Programmes</p>
         <h2 className="mt-3 text-3xl sm:text-4xl font-display font-bold tracking-tight">
           Find your{' '}

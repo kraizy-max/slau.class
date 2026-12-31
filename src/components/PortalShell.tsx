@@ -5,6 +5,7 @@ import { useLive } from '../context/LiveContext';
 import { useSignedIn } from '../context/SessionContext';
 import { useTheme } from '../context/ThemeContext';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
+import { Logo } from './Logo';
 
 /** Shorter names for the phone's bottom bar, where each item has only about 65px. */
 const BOTTOM_BAR_LABELS: Record<string, string> = {
@@ -71,11 +72,7 @@ export function PortalShell({
 
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="h-9 shrink-0 flex items-center">
-              <img
-                src="/slau-logo.png"
-                alt="St. Lawrence University"
-                className="h-full w-auto max-w-[150px] object-contain dark:brightness-110"
-              />
+              <Logo className="h-full w-auto max-w-[150px] object-contain" />
             </div>
             <div className="hidden sm:flex items-center gap-2 text-sm pl-2 border-l border-slate-200 dark:border-slate-800">
               <span className="text-slate-500 dark:text-slate-400 font-medium">{AREA_LABEL[user.role]}</span>
@@ -175,7 +172,7 @@ export function PortalShell({
 
         <div className="relative flex items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
           <div className="min-w-0">
-            <img src="/slau-logo.png" alt="St. Lawrence University" className="h-8 w-auto max-w-[170px] object-contain dark:brightness-110" />
+            <Logo className="h-8 w-auto max-w-[170px] object-contain" />
             <div className="mt-1 text-[11px] leading-none font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">{AREA_LABEL[user.role]}</div>
           </div>
           <button

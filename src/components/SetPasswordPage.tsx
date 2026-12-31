@@ -2,6 +2,7 @@ import { CheckCircle2, Eye, EyeOff, KeyRound } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useSession } from '../context/SessionContext';
 import { api, errorMessage } from '../lib/api';
+import { Logo } from './Logo';
 
 interface LinkInfo {
   displayName: string;
@@ -55,7 +56,7 @@ export function SetPasswordPage() {
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-slate-50 dark:bg-slate-950">
-      <img src="/slau-logo.png" alt="St. Lawrence University" className="h-11 w-auto mb-6 dark:brightness-110" />
+      <Logo className="h-11 w-auto mb-6" />
       <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8">
         <div className="flex items-center gap-2 text-[#9E0B1E] dark:text-rose-400 mb-3">
           <KeyRound className="w-5 h-5" />
