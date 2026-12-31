@@ -119,6 +119,8 @@ After that, each release is `npm run db:migrate:remote` (if there are new migrat
 15. **Done:** the landing page is a full-screen picture of the university in a copper-edged frame, with the nav, the "Light Your Candle. / Go Further." headline and "Sign in" opening a frosted sign-in window, then About, Programmes and Contact sections (`SignInPage.tsx`).
 16. **Done:** admin People shows students as a table (number, photo, name, registration number, class, intake, status, view / edit / disable buttons) with "Show N entries", a search box and page numbers; on phones each student is a card. The red button disables the account (it keeps every record) instead of deleting it.
 
+17. **Done:** the logo has no box behind it anywhere. A white-lettered version (`public/slau-logo-light.png`, made by `npm run logo-light`) is used on photos and in dark mode, and the normal one on light pages (`Logo` component). The landing page was reworked for phones: a clear picture on top that fades to dark behind the words, a full-width Sign in button with a round call button beside it, and compact sections below.
+
 ## Next
 
 Under discussion: automatic attendance for online classes, so a student who joins the Google Meet
