@@ -1,9 +1,10 @@
 /**
  * The loading screen is the logo drawing itself. It lives in index.html (so it appears the
  * moment the page does, before any script has loaded) and covers the page until the app is
- * ready. This fades it out, but never before the drawing has had time to finish.
+ * ready. It only fades out once the drawing has finished and the logo has been shown clearly.
  */
-const MIN_VISIBLE_MS = 1900;
+// The drawing finishes at about 2.1 seconds; the rest is the finished logo, held so it can be seen clearly.
+const MIN_VISIBLE_MS = 3200;
 
 export function dismissSplash() {
   const splash = document.getElementById('splash');

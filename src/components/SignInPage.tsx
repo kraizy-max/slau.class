@@ -255,7 +255,53 @@ export function SignInPage({ config }: { config: PublicConfig }) {
 
   return (
     <div className="min-h-screen bg-[#f7ede8] dark:bg-[#15100e] text-slate-900 dark:text-slate-100">
-      <div className="p-2.5 sm:p-5">
+      {/* Phones: a small, clear photo, then the words on a plain page (nothing laid over the picture). */}
+      <div id="home-phone" className="sm:hidden px-4 pt-4 pb-10">
+        <header className="flex items-center justify-between gap-3">
+          <Logo className="h-8 w-auto max-w-[58vw] object-contain" />
+          <button
+            type="button"
+            onClick={() => setSignInOpen(true)}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#9E0B1E] px-4 py-2 text-[13px] font-semibold text-white shadow-md shadow-[#9E0B1E]/25 hover:bg-[#7F0918] transition-colors"
+          >
+            Sign in <ArrowUpRight className="w-4 h-4" />
+          </button>
+        </header>
+
+        <div className="mt-5 rounded-[1.6rem] p-[2px] bg-gradient-to-br from-[#e6b08a] via-[#8c5a3c] to-[#d9a07a] shadow-lg shadow-[#8c5a3c]/25">
+          <img
+            src="/slau-procession.jpg"
+            alt="St. Lawrence University graduands and staff in their gowns"
+            className="block w-full aspect-[16/11] rounded-[calc(1.6rem-2px)] object-cover object-[46%_38%]"
+          />
+        </div>
+
+        <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.3em] text-[#9E0B1E] dark:text-rose-300">Kampala · Since 2006</p>
+        <h1 className="mt-2 font-display font-extrabold tracking-tight leading-[1.05] text-[2.4rem] text-slate-900 dark:text-white">
+          Light Your Candle.
+          <br />
+          <span className="italic font-medium text-[#9E0B1E] dark:text-[#f3dcc8]" style={{ fontFamily: SERIF }}>Go Further.</span>
+        </h1>
+        <p className="mt-3 text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">Your classes, grades, attendance and fees, all in one place.</p>
+        <div className="mt-6 flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setSignInOpen(true)}
+            className="inline-flex flex-1 min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#9E0B1E] px-4 py-4 text-[15px] font-semibold text-white shadow-lg shadow-[#9E0B1E]/25 hover:bg-[#7F0918] transition-colors"
+          >
+            Sign in to the portal <ArrowUpRight className="w-4 h-4" />
+          </button>
+          <a
+            href="tel:+256756949551"
+            className="grid shrink-0 place-items-center w-[3.25rem] h-[3.25rem] rounded-full border border-[#9E0B1E]/40 dark:border-white/30 text-[#9E0B1E] dark:text-white hover:bg-[#9E0B1E]/10 dark:hover:bg-white/10 transition-colors"
+          >
+            <Phone className="w-5 h-5" />
+            <span className="sr-only">Call admissions</span>
+          </a>
+        </div>
+      </div>
+
+      <div className="hidden sm:block p-5">
         {/* a thin copper edge around the picture, like a polished frame */}
         <div className="rounded-[1.9rem] sm:rounded-[2.25rem] p-[2px] bg-gradient-to-br from-[#e6b08a] via-[#8c5a3c] to-[#d9a07a] shadow-[0_30px_80px_-30px_rgba(120,60,30,0.55)]">
           <section
