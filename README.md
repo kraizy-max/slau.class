@@ -121,6 +121,8 @@ After that, each release is `npm run db:migrate:remote` (if there are new migrat
 
 17. **Done:** the logo has no box behind it anywhere. A white-lettered version (`public/slau-logo-light.png`, made by `npm run logo-light`) is used on photos and in dark mode, and the normal one on light pages (`Logo` component). The landing page was reworked for phones: a clear picture on top that fades to dark behind the words, a full-width Sign in button with a round call button beside it, and compact sections below.
 
+18. **Done:** on phones the landing page shows the photo small and sharp in a thin copper frame with nothing laid over it, and the words and buttons on the plain page below; tablets and larger keep the full-screen picture. The loading screen now waits until the logo has finished drawing and has been shown clearly for about a second (it leaves no earlier than 3.2 seconds after the page starts, `src/lib/splash.ts`) before the next page appears.
+
 ## Next
 
 Under discussion: automatic attendance for online classes, so a student who joins the Google Meet
